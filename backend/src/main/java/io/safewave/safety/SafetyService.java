@@ -87,7 +87,7 @@ public class SafetyService {
             c.setZoneId(req.zoneId());
         } else {
             Festival f = festivals.require(festivalId);
-            if (req.path().size() < 2 || req.path().size() > 20) throw ApiException.badRequest("A walkway needs 2 to 20 points");
+            if (req.path().size() < 2 || req.path().size() > 60) throw ApiException.badRequest("A walkway needs 2 to 60 points");
             for (List<Double> p : req.path()) {
                 if (p == null || p.size() != 2 || p.get(0) == null || p.get(1) == null) throw ApiException.badRequest("Invalid point");
                 if (Math.abs(p.get(0) - f.getCenterLng()) > 0.05 || Math.abs(p.get(1) - f.getCenterLat()) > 0.05) {

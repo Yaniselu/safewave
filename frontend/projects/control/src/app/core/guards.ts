@@ -14,3 +14,9 @@ export const guestGuard: CanActivateFn = () => {
 };
 
 export const managerOnly = (): boolean => inject(AuthService).hasRole('MANAGER', 'ADMIN');
+
+/** Accounts and the audit log are for administrators (the server enforces it on every call too). */
+export const adminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.hasRole('ADMIN') ? true : inject(Router).parseUrl('/overview');
+};

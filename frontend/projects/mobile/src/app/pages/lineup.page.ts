@@ -61,12 +61,15 @@ const TZ = 'Europe/Bucharest';
 
           @if (store.changes().length) {
             <h3 class="h"><sw-icon name="hourglass" [size]="15" /> Schedule changes</h3>
-            @for (p of store.changes(); track p.id) {
+            @for (p of allChanges() ? store.changes() : store.changes().slice(0, 3); track p.id) {
               <div class="chg" [class.off]="p.status === 'CANCELLED'">
                 <span class="chip" [class.red]="p.status === 'CANCELLED'" [class.yellow]="p.status === 'DELAYED'">{{ p.status === 'CANCELLED' ? 'Cancelled' : '+' + p.delayMinutes + ' min' }}</span>
                 <span class="grow"><b>{{ p.artist }}</b><small>{{ p.stage }} · @if (p.status === 'DELAYED') { now {{ t(p.startsAt) }}, was {{ t(p.originalStartsAt) }} } @else { was {{ t(p.originalStartsAt) }} }
                   @if (p.note) { · {{ p.note }} }</small></span>
               </div>
+            }
+            @if (store.changes().length > 3 && !allChanges()) {
+              <button class="earlier" (click)="allChanges.set(true)">Show all {{ store.changes().length }} changes</button>
             }
           }
 
@@ -169,6 +172,7 @@ export class LineupPage implements OnInit {
   readonly tab = signal<'all' | 'mine'>('all');
   readonly stage = signal<string | null>(null);
   readonly showPast = signal(false);
+  readonly allChanges = signal(false);
   readonly remind = REMIND_BEFORE_MIN;
 
   private readonly filtered = computed(() => {

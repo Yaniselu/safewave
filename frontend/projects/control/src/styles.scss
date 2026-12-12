@@ -89,3 +89,16 @@ sw-toasts { left: auto !important; right: 20px !important; top: auto !important;
   .page-title .actions .seg::-webkit-scrollbar { display: none; }
   .page-title .actions .seg button { flex: none; }
 }
+
+// Modal dialog (create account, edit set, confirm evacuation…)
+.modal-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+  background: rgba(6, 6, 7, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: sw-fade .2s ease both; }
+.modal { width: min(520px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; padding: 22px; border-radius: 28px;
+  background: rgba(26, 27, 29, .96); border: 1px solid var(--sw-line-strong); box-shadow: 0 40px 80px -30px #000;
+  display: flex; flex-direction: column; gap: 14px; animation: sw-rise .3s var(--sw-ease) both;
+  h2 { font-size: 19px; display: flex; align-items: center; gap: 8px; }
+  .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  &.danger { border-color: rgba(255, 77, 109, .5); } }
+.secret { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: rgba(var(--sw-lime-rgb), .08);
+  border: 1px dashed rgba(var(--sw-lime-rgb), .45); font: 600 17px var(--sw-font-code); letter-spacing: .04em; color: var(--sw-lime);
+  span { flex: 1; word-break: break-all; } }

@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
-  AiStatus, AlertView, ApiService, AuthService, InsightView, MapBundle, OpsHelpRequest, OpsReport, Overview,
+  AiStatus, AlertView, ApiService, AuthService, ClosureView, Evacuation, InsightView, MapBundle, NoticeLevel, OpsHelpRequest, OpsReport, Overview,
   RealtimeService, ToastService, ZoneAttention, ZoneCrowd,
 } from '@sw/shared';
 
@@ -34,6 +34,11 @@ export class OpsStore {
   readonly alertsVersion = signal(0);
   readonly teamVersion = signal(0);
   readonly lostFoundVersion = signal(0);
+  readonly lineupVersion = signal(0);
+  /** Areas and walkways closed right now (drawn on every map, avoided by participant routes). */
+  readonly closures = signal<ClosureView[]>([]);
+  readonly evacuation = signal<Evacuation>({ active: false, message: null, startedAt: null });
+  readonly notice = signal<{ text: string; level: NoticeLevel } | null>(null);
   readonly lastReportEvent = signal<OpsReport | null>(null);
 
   private loadedFor: string | null = null;
@@ -68,6 +73,9 @@ export class OpsStore {
       ]);
       this.bundle.set(bundle);
       this.crowd.set(bundle.crowd);
+      this.closures.set(bundle.closures ?? []);
+      this.evacuation.set(bundle.festival.evacuation ?? { active: false, message: null, startedAt: null });
+      this.notice.set(bundle.festival.notice ? { text: bundle.festival.notice, level: bundle.festival.noticeLevel ?? 'INFO' } : null);
       this.overview.set(overview);
       this.insights.set(insights);
       this.aiStatus.set(ai);
@@ -151,10 +159,16 @@ export class OpsStore {
     this.realtime.on('alert.expired').subscribe(() => this.alertsVersion.update((v) => v + 1));
     this.realtime.on('team.updated', 'member.updated', 'intervention.updated').subscribe(() => { this.teamVersion.update((v) => v + 1); this.refreshOverviewSoon(); });
     this.realtime.on('lostfound.created', 'lostfound.updated').subscribe(() => this.lostFoundVersion.update((v) => v + 1));
+    this.realtime.on('lineup.updated', 'lineup.removed').subscribe(() => this.lineupVersion.update((v) => v + 1));
+    this.realtime.on<ClosureView>('closure.created').subscribe((e) => this.closures.update((l) => [...l.filter((c) => c.id !== e.data.id), e.data]));
+    this.realtime.on<ClosureView>('closure.ended').subscribe((e) => this.closures.update((l) => l.filter((c) => c.id !== e.data.id)));
+    this.realtime.on<Evacuation>('evacuation').subscribe((e) => this.evacuation.set(e.data));
+    this.realtime.on<{ notice: string | null; level: NoticeLevel | null }>('festival.notice')
+      .subscribe((e) => this.notice.set(e.data.notice ? { text: e.data.notice, level: e.data.level ?? 'INFO' } : null));
     this.realtime.on('demo.reset').subscribe(() => {
       this.toast.info('Demo data reset', 'The simulation was restarted.');
       this.ensureLoaded(true);
-      [this.reportsVersion, this.helpVersion, this.alertsVersion, this.teamVersion, this.lostFoundVersion].forEach((s) => s.update((v) => v + 1));
+      [this.reportsVersion, this.helpVersion, this.alertsVersion, this.teamVersion, this.lostFoundVersion, this.lineupVersion].forEach((s) => s.update((v) => v + 1));
     });
   }
 

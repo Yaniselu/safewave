@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guestGuard, organizerGuard } from './core/guards';
+import { adminGuard, guestGuard, organizerGuard } from './core/guards';
 
 export const routes: Routes = [
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./pages/login.page').then((m) => m.LoginPage) },
@@ -18,6 +18,10 @@ export const routes: Routes = [
       { path: 'analytics', title: 'Analytics · SAFEWAVE Control', loadComponent: () => import('./pages/analytics.page').then((m) => m.AnalyticsPage) },
       { path: 'lost-found', title: 'Lost & found · SAFEWAVE Control', loadComponent: () => import('./pages/lost-found.page').then((m) => m.LostFoundOpsPage) },
       { path: 'assistant', title: 'AI assistant · SAFEWAVE Control', loadComponent: () => import('./pages/assistant.page').then((m) => m.AssistantPage) },
+      { path: 'lineup', title: 'Line-up · SAFEWAVE Control', loadComponent: () => import('./pages/lineup.page').then((m) => m.LineupAdminPage) },
+      { path: 'safety', title: 'Safety · SAFEWAVE Control', loadComponent: () => import('./pages/safety.page').then((m) => m.SafetyPage) },
+      { path: 'accounts', title: 'Accounts · SAFEWAVE Control', canActivate: [adminGuard], loadComponent: () => import('./pages/accounts.page').then((m) => m.AccountsPage) },
+      { path: 'audit', title: 'Audit log · SAFEWAVE Control', canActivate: [adminGuard], loadComponent: () => import('./pages/audit.page').then((m) => m.AuditPage) },
       { path: 'simulation', title: 'Simulation · SAFEWAVE Control', loadComponent: () => import('./pages/simulation.page').then((m) => m.SimulationPage) },
     ],
   },

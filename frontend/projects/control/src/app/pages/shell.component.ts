@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService, BrandComponent, ClockService, IconComponent } from '@sw/shared';
+import { firstValueFrom } from 'rxjs';
+import { ApiService, AuthService, BrandComponent, ClockService, IconComponent, ToastService, errorMessage } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
-interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; }
-interface NavGroup { title: string | null; items: NavItem[]; }
+interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; adminOnly?: boolean; }
+interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean; }
 
 @Component({
   selector: 'sw-shell',
@@ -16,9 +17,9 @@ interface NavGroup { title: string | null; items: NavItem[]; }
         <div class="brand"><sw-brand [size]="34" sub="Control" /></div>
         <nav aria-label="Main" class="scroll-thin">
           @for (g of groups; track $index) {
-            @if (g.title) { <p class="grp label">{{ g.title }}</p> }
+            @if (g.title && (!g.adminOnly || isAdmin())) { <p class="grp label">{{ g.title }}</p> }
             @for (n of g.items; track n.path) {
-              @if (!n.managerOnly || isManager()) {
+              @if ((!n.managerOnly || isManager()) && (!n.adminOnly || isAdmin())) {
                 <a [routerLink]="n.path" routerLinkActive="on" [title]="n.label">
                   <span class="ico"><sw-icon [name]="n.icon" [size]="16" /></span><span class="label">{{ n.label }}</span>
                   @if (n.badge && n.badge() > 0) { <b class="badge">{{ n.badge() }}</b> }
@@ -64,6 +65,7 @@ interface NavGroup { title: string | null; items: NavItem[]; }
             @if (menuOpen()) {
               <div class="menu" role="menu">
                 <div class="mrole"><small class="faint">Signed in as</small><b>{{ roleLabel() }}</b></div>
+                <button role="menuitem" (click)="openPassword()"><sw-icon name="key-round" [size]="15" /> Change password</button>
                 <button role="menuitem" (click)="logout()"><sw-icon name="log-out" [size]="15" /> Sign out</button>
               </div>
             }
@@ -76,6 +78,21 @@ interface NavGroup { title: string | null; items: NavItem[]; }
         }
       </div>
     </div>
+
+    @if (pwOpen()) {
+      <div class="modal-back" (click)="pwOpen.set(false)">
+        <form class="modal" (click)="$event.stopPropagation()" (submit)="changePassword($event)">
+          <h2><sw-icon name="key-round" [size]="18" /> Change password</h2>
+          <label class="field"><span>Current password</span><input name="cur" type="password" autocomplete="current-password" required /></label>
+          <label class="field"><span>New password</span><input name="next" type="password" autocomplete="new-password" minlength="10" maxlength="128" required />
+            <span class="hint">At least 10 characters. Other devices are signed out.</span></label>
+          <label class="field"><span>Repeat new password</span><input name="again" type="password" autocomplete="new-password" required /></label>
+          @if (pwError()) { <p class="pwerr" role="alert">{{ pwError() }}</p> }
+          <div class="acts"><button type="button" class="btn" (click)="pwOpen.set(false)">Cancel</button>
+            <button class="btn primary" type="submit" [disabled]="pwBusy()">{{ pwBusy() ? 'Saving…' : 'Change password' }}</button></div>
+        </form>
+      </div>
+    }
   `,
   styles: [`
     .shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 20px; min-height: 100vh; padding: 20px; transition: grid-template-columns .25s var(--sw-ease); }
@@ -137,6 +154,7 @@ interface NavGroup { title: string | null; items: NavItem[]; }
     .mrole { display: flex; flex-direction: column; padding: 8px 10px; } .mrole b { font-size: 13.5px; font-weight: 560; }
     .menu button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 14px; border: 0; background: var(--sw-surface); cursor: pointer; font-size: 13.5px; }
     .menu button:hover { background: var(--sw-surface-3); }
+    .pwerr { color: #ff98aa; font-size: 13px; }
 
     @media (max-width: 1280px) { .fest span.faint { display: none; } }
     @media (max-width: 1100px) { .fest { display: none; } .who { display: none; } .me { padding-right: 10px; } }
@@ -177,11 +195,14 @@ export class ShellComponent implements OnInit {
   readonly store = inject(OpsStore);
   private readonly router = inject(Router);
   private readonly clock = inject(ClockService);
+  private readonly api = inject(ApiService);
+  private readonly toast = inject(ToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
   readonly collapsed = signal(false);
   readonly menuOpen = signal(false);
   readonly isManager = computed(() => this.auth.hasRole('MANAGER', 'ADMIN'));
+  readonly isAdmin = computed(() => this.auth.hasRole('ADMIN'));
   readonly time = computed(() => new Date(this.clock.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
   readonly roleLabel = computed(() => ({ STAFF: 'Staff', MANAGER: 'Operations manager', ADMIN: 'Administrator', PARTICIPANT: 'Participant' })[this.auth.user()?.role ?? 'STAFF']);
 
@@ -194,11 +215,19 @@ export class ShellComponent implements OnInit {
     ] },
     { title: 'Response', items: [
       { path: '/team', label: 'Team', icon: 'users' },
+      { path: '/safety', label: 'Safety', icon: 'shield-alert', badge: () => this.store.closures().length + (this.store.evacuation().active ? 1 : 0) },
       { path: '/lost-found', label: 'Lost & found', icon: 'package-search' },
+    ] },
+    { title: 'Festival', items: [
+      { path: '/lineup', label: 'Line-up', icon: 'list-music' },
     ] },
     { title: 'Intelligence', items: [
       { path: '/analytics', label: 'Analytics', icon: 'bar-chart3' },
       { path: '/assistant', label: 'AI assistant', icon: 'sparkles' },
+    ] },
+    { title: 'Admin', adminOnly: true, items: [
+      { path: '/accounts', label: 'Accounts', icon: 'user-cog', adminOnly: true },
+      { path: '/audit', label: 'Audit log', icon: 'scroll-text', adminOnly: true },
     ] },
   ];
 
@@ -231,6 +260,35 @@ export class ShellComponent implements OnInit {
     const q = input?.value.trim() ?? '';
     this.router.navigate(['/incidents'], { queryParams: q ? { search: q } : {} });
     input?.blur();
+  }
+
+  readonly pwOpen = signal(false);
+  readonly pwBusy = signal(false);
+  readonly pwError = signal<string | null>(null);
+
+  openPassword() {
+    this.menuOpen.set(false);
+    this.pwError.set(null);
+    this.pwOpen.set(true);
+  }
+
+  async changePassword(ev: Event) {
+    ev.preventDefault();
+    const f = new FormData(ev.target as HTMLFormElement);
+    const cur = String(f.get('cur') ?? ''), next = String(f.get('next') ?? ''), again = String(f.get('again') ?? '');
+    if (next.length < 10) { this.pwError.set('The new password needs at least 10 characters.'); return; }
+    if (next !== again) { this.pwError.set('The two new passwords do not match.'); return; }
+    this.pwBusy.set(true);
+    this.pwError.set(null);
+    try {
+      await firstValueFrom(this.api.changePassword(cur, next));
+      this.pwOpen.set(false);
+      this.toast.success('Password changed', 'Other devices were signed out.');
+    } catch (e) {
+      this.pwError.set(errorMessage(e));
+    } finally {
+      this.pwBusy.set(false);
+    }
   }
 
   async logout() {

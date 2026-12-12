@@ -25,7 +25,9 @@ export class RealtimeService {
 
   connect() {
     if (this.client) return;
-    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    // Same origin by default; a deployment can point the socket elsewhere (see <meta name="sw-realtime-url">).
+    const configured = document.querySelector<HTMLMetaElement>('meta[name="sw-realtime-url"]')?.content.trim();
+    const url = configured || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
     this.client = new Client({
       brokerURL: url,
       reconnectDelay: 3000,
