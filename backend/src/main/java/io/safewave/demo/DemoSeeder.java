@@ -314,35 +314,35 @@ public class DemoSeeder {
     private record Script(int minutesAgo, String zone, ReportCategory category, String text, ReportStatus status, String staff, int resolveAfter) {}
 
     private static final List<Script> HISTORY = List.of(
-            new Script(355, "SOUTH_GATE", ReportCategory.LONG_QUEUE, "Entry A line goes past the parking, only two lanes open", ReportStatus.RESOLVED, "ioana", 22),
-            new Script(342, "SOUTH_GATE", ReportCategory.LONG_QUEUE, "Waiting 40 minutes at the south gate, wristband scanners slow", ReportStatus.RESOLVED, "ioana", 15),
-            new Script(330, "CAMPING", ReportCategory.INFRASTRUCTURE, "Toilets near tent area C are out of water", ReportStatus.RESOLVED, "vlad", 35),
-            new Script(318, "FOOD_COURT", ReportCategory.LONG_QUEUE, "Coada uriasa la food trucks, peste 30 de minute", ReportStatus.RESOLVED, "ioana", 28),
-            new Script(301, "BEACH_CLUB", ReportCategory.LOST_ITEM, "Lost my black wallet near the beach club bar", ReportStatus.RESOLVED, "cristina", 50),
+            new Script(355, "SOUTH_GATE", ReportCategory.LONG_QUEUE, "Gate A line goes all the way to Henri Coandă street, only two lanes open", ReportStatus.RESOLVED, "ioana", 22),
+            new Script(342, "SOUTH_GATE", ReportCategory.LONG_QUEUE, "Waiting 40 minutes at Gate A, wristband scanners slow", ReportStatus.RESOLVED, "ioana", 15),
+            new Script(330, "CAMPING", ReportCategory.INFRASTRUCTURE, "Toilets near camping row C are out of water", ReportStatus.RESOLVED, "vlad", 35),
+            new Script(318, "FOOD_CORNER", ReportCategory.LONG_QUEUE, "Coada uriasa la Food Corner, peste 30 de minute", ReportStatus.RESOLVED, "ioana", 28),
+            new Script(301, "BEACH_CLUB", ReportCategory.LOST_ITEM, "Lost my black wallet near the beach bar", ReportStatus.RESOLVED, "cristina", 50),
             new Script(287, "MAIN_STAGE", ReportCategory.MEDICAL, "Girl feeling dizzy from the heat near the front barrier", ReportStatus.RESOLVED, "mihai", 12),
-            new Script(270, "CHILL_ZONE", ReportCategory.INFRASTRUCTURE, "Broken light by the hammocks, path is dark", ReportStatus.RESOLVED, "vlad", 40),
-            new Script(256, "SUNSET_STAGE", ReportCategory.CROWDED_AREA, "Very packed at the sunset stage entrance, people pushing", ReportStatus.RESOLVED, "andrei", 18),
-            new Script(249, "SUNSET_STAGE", ReportCategory.CROWDED_AREA, "Crowd squeezing at the left side of Sunset Stage", ReportStatus.RESOLVED, "andrei", 11),
-            new Script(232, "FOOD_COURT", ReportCategory.INFRASTRUCTURE, "Water refill point next to the pizza truck is leaking", ReportStatus.RESOLVED, "vlad", 25),
-            new Script(215, "NORTH_GATE", ReportCategory.OTHER, "Someone is selling fake wristbands outside the north gate", ReportStatus.RESOLVED, "bianca", 30),
+            new Script(270, "CHILL_ZONE", ReportCategory.INFRASTRUCTURE, "Broken light by the hammocks in the Chill Garden, path is dark", ReportStatus.RESOLVED, "vlad", 40),
+            new Script(256, "ARENA_STAGE", ReportCategory.CROWDED_AREA, "Very packed at the Arena entrance, people pushing", ReportStatus.RESOLVED, "andrei", 18),
+            new Script(249, "ARENA_STAGE", ReportCategory.CROWDED_AREA, "Crowd squeezing at the left side of Arena Stage", ReportStatus.RESOLVED, "andrei", 11),
+            new Script(232, "FOOD_CORNER", ReportCategory.INFRASTRUCTURE, "Water refill point next to Pizza Street is leaking", ReportStatus.RESOLVED, "vlad", 25),
+            new Script(215, "NORTH_GATE", ReportCategory.OTHER, "Someone is selling fake wristbands at the bus station near Gate B", ReportStatus.RESOLVED, "bianca", 30),
             new Script(204, "MAIN_STAGE", ReportCategory.LOST_ITEM, "Am pierdut telefonul, iPhone negru cu husa transparenta, langa scena", ReportStatus.RESOLVED, "cristina", 65),
             new Script(190, "CAMPING", ReportCategory.OTHER, "Loud generator running next to the tents all night", ReportStatus.DISMISSED, null, 20),
-            new Script(178, "SERVICES", ReportCategory.LONG_QUEUE, "Long wait at the charging station", ReportStatus.RESOLVED, "vlad", 33),
+            new Script(178, "SERVICES", ReportCategory.LONG_QUEUE, "Long wait at the lockers next to the Field Hospital", ReportStatus.RESOLVED, "vlad", 33),
             new Script(166, "MAIN_STAGE", ReportCategory.CROWDED_AREA, "Front left section is packed, hard to get out", ReportStatus.RESOLVED, "ioana", 16),
             new Script(158, "BEACH_CLUB", ReportCategory.MEDICAL, "Guy cut his foot on glass at the beach", ReportStatus.RESOLVED, "radu", 14),
-            new Script(140, "FOOD_COURT", ReportCategory.CROWDED_AREA, "Food court is full, no room to walk between the trucks", ReportStatus.RESOLVED, "ioana", 20),
+            new Script(140, "FOOD_CORNER", ReportCategory.CROWDED_AREA, "Food Corner is full, no room to walk between the stalls", ReportStatus.RESOLVED, "ioana", 20),
             new Script(126, "SOUTH_GATE", ReportCategory.LONG_QUEUE, "Exit lane mixed with entry lane, chaos at the gate", ReportStatus.RESOLVED, "andrei", 24),
-            new Script(112, "CHILL_ZONE", ReportCategory.LOST_ITEM, "Lost blue JBL speaker in the chill zone", ReportStatus.RESOLVED, "cristina", 45),
-            new Script(97, "SUNSET_STAGE", ReportCategory.INFRASTRUCTURE, "Barrier near sound desk is loose", ReportStatus.RESOLVED, "vlad", 19),
+            new Script(112, "CHILL_ZONE", ReportCategory.LOST_ITEM, "Lost blue JBL speaker in the Chill Garden", ReportStatus.RESOLVED, "cristina", 45),
+            new Script(97, "ARENA_STAGE", ReportCategory.INFRASTRUCTURE, "Barrier near sound desk is loose", ReportStatus.RESOLVED, "vlad", 19),
             new Script(84, "MAIN_STAGE", ReportCategory.MEDICAL, "Someone fainted in the middle of the crowd", ReportStatus.RESOLVED, "mihai", 9),
-            new Script(73, "FOOD_COURT", ReportCategory.LONG_QUEUE, "Bar queue next to the burger truck is huge", ReportStatus.RESOLVED, "ioana", 26),
+            new Script(73, "FOOD_CORNER", ReportCategory.LONG_QUEUE, "Bar queue next to Burgers & Grill is huge", ReportStatus.RESOLVED, "ioana", 26),
             new Script(61, "CAMPING", ReportCategory.INFRASTRUCTURE, "Showers in camping zone have no hot water", ReportStatus.IN_PROGRESS, "vlad", 0),
-            new Script(52, "NORTH_GATE", ReportCategory.LONG_QUEUE, "North gate queue moving slowly", ReportStatus.RESOLVED, "andrei", 17),
-            new Script(44, "BEACH_CLUB", ReportCategory.OTHER, "Music from the beach club too loud for the camping area", ReportStatus.OPEN, null, 0),
-            new Script(38, "FOOD_COURT", ReportCategory.INFRASTRUCTURE, "Trash bins overflowing near the food court tables", ReportStatus.IN_PROGRESS, "vlad", 0),
-            new Script(31, "SUNSET_STAGE", ReportCategory.LOST_ITEM, "Lost a grey hoodie with keys in the pocket", ReportStatus.OPEN, null, 0),
+            new Script(52, "NORTH_GATE", ReportCategory.LONG_QUEUE, "Gate B queue moving slowly, lots of people arriving from the parking", ReportStatus.RESOLVED, "andrei", 17),
+            new Script(44, "BEACH_CLUB", ReportCategory.OTHER, "Music from the beach bar too loud after 2 AM", ReportStatus.OPEN, null, 0),
+            new Script(38, "FOOD_CORNER", ReportCategory.INFRASTRUCTURE, "Trash bins overflowing near the Food Corner tables", ReportStatus.IN_PROGRESS, "vlad", 0),
+            new Script(31, "ARENA_STAGE", ReportCategory.LOST_ITEM, "Lost a grey hoodie with keys in the pocket", ReportStatus.OPEN, null, 0),
             new Script(22, "SERVICES", ReportCategory.LONG_QUEUE, "Queue at the lockers, only one staff member", ReportStatus.OPEN, null, 0),
-            new Script(15, "CHILL_ZONE", ReportCategory.INFRASTRUCTURE, "Hammock rope broken, someone could fall", ReportStatus.OPEN, null, 0));
+            new Script(15, "CHILL_ZONE", ReportCategory.INFRASTRUCTURE, "Hammock rope broken in the Chill Garden, someone could fall", ReportStatus.OPEN, null, 0));
 
     private void seedHistory(Festival f, Cast cast, boolean scripted) {
         Random rnd = new Random(2026);
@@ -390,26 +390,26 @@ public class DemoSeeder {
         }
 
         // Help requests: mostly handled, two still active.
-        help(f, byCode.get("MAIN_STAGE"), cast.crowd().get(3), HelpKind.UNWELL, "Friend feels very sick after the sun, needs water and shade", now.minus(270, ChronoUnit.MINUTES), cast.staff().get("mihai"), true, "Hydrated and rested at the Medical Tent. Released fine.");
+        help(f, byCode.get("MAIN_STAGE"), cast.crowd().get(3), HelpKind.UNWELL, "Friend feels very sick after the sun, needs water and shade", now.minus(270, ChronoUnit.MINUTES), cast.staff().get("mihai"), true, "Hydrated and rested at the Field Hospital. Released fine.");
         help(f, byCode.get("BEACH_CLUB"), cast.crowd().get(7), HelpKind.INJURY, "Twisted ankle on the sand", now.minus(200, ChronoUnit.MINUTES), cast.staff().get("radu"), true, "Ankle strapped by the medical team.");
-        help(f, byCode.get("FOOD_COURT"), cast.crowd().get(11), HelpKind.LOST_PERSON, "Can't find my 15 year old brother, red cap", now.minus(150, ChronoUnit.MINUTES), cast.staff().get("cristina"), true, "Reunited at the Info desk.");
+        help(f, byCode.get("FOOD_CORNER"), cast.crowd().get(11), HelpKind.LOST_PERSON, "Can't find my 15 year old brother, red cap", now.minus(150, ChronoUnit.MINUTES), cast.staff().get("cristina"), true, "Reunited at the Info desk.");
         help(f, byCode.get("NORTH_GATE"), cast.crowd().get(14), HelpKind.UNSAFE, "Group of people harassing us near the gate", now.minus(110, ChronoUnit.MINUTES), cast.staff().get("bianca"), true, "Security escorted the group out.");
         help(f, byCode.get("CAMPING"), cast.crowd().get(16), HelpKind.ACCESSIBILITY, "Wheelchair stuck on the sand path to camping", now.minus(75, ChronoUnit.MINUTES), cast.staff().get("vlad"), true, "Helped to the paved path.");
-        help(f, byCode.get("SUNSET_STAGE"), cast.crowd().get(18), HelpKind.ACCESSIBILITY, "Need help getting to the accessible viewing platform", now.minus(9, ChronoUnit.MINUTES), null, false, null);
-        help(f, byCode.get("FOOD_COURT"), cast.crowd().get(20), HelpKind.LOST_PERSON, "Lost my friend, phone is dead, meeting point?", now.minus(14, ChronoUnit.MINUTES), cast.staff().get("cristina"), false, null);
+        help(f, byCode.get("ARENA_STAGE"), cast.crowd().get(18), HelpKind.ACCESSIBILITY, "Need help getting to the accessible viewing platform", now.minus(9, ChronoUnit.MINUTES), null, false, null);
+        help(f, byCode.get("FOOD_CORNER"), cast.crowd().get(20), HelpKind.LOST_PERSON, "Lost my friend, phone is dead, meeting point?", now.minus(14, ChronoUnit.MINUTES), cast.staff().get("cristina"), false, null);
 
-        alert(f, null, "Gates are open. Welcome!", "Entry A (South) and Entry B (North) are open. Have your wristband ready and keep your ticket QR at hand.", AlertPriority.INFO, now.minus(360, ChronoUnit.MINUTES), 120, AlertSource.MANUAL, cast);
-        alert(f, byCode.get("FOOD_COURT"), "Free water refill", "Free water refill points are open at the Food Court and the Services Hub. Stay hydrated!", AlertPriority.INFO, now.minus(180, ChronoUnit.MINUTES), 120, AlertSource.MANUAL, cast);
-        alert(f, null, "Heat advisory", "It's hot today. Drink water regularly, use sunscreen and take breaks in the shade at the Chill Zone. The Medical Tent is open 24/7.", AlertPriority.WARNING, now.minus(40, ChronoUnit.MINUTES), 240, AlertSource.MANUAL, cast);
+        alert(f, null, "Gates are open. Welcome!", "Gate A (town & beach) and Gate B (parking & camping) are open. Have your wristband ready and keep your ticket QR at hand.", AlertPriority.INFO, now.minus(360, ChronoUnit.MINUTES), 120, AlertSource.MANUAL, cast);
+        alert(f, byCode.get("FOOD_CORNER"), "Free water refill", "Free water refill points are open at the Food Corner and next to every stage. Stay hydrated!", AlertPriority.INFO, now.minus(180, ChronoUnit.MINUTES), 120, AlertSource.MANUAL, cast);
+        alert(f, null, "Heat advisory", "It's hot today. Drink water regularly, use sunscreen and take breaks in the shade at the Chill Garden. The Field Hospital next to Gate B is open 24/7.", AlertPriority.WARNING, now.minus(40, ChronoUnit.MINUTES), 240, AlertSource.MANUAL, cast);
 
         AiInsight past = new AiInsight();
         past.setFestivalId(f.getId());
         past.setZoneId(byCode.get("SOUTH_GATE").getId());
         past.setKind(InsightKind.ATTENTION);
         past.setSeverity(Priority.MEDIUM);
-        past.setTitle("South Gate · Entry A: 3 similar long queue reports");
-        past.setSummary("3 reports about slow entry within 15 minutes at Entry A. Wristband scanning appears to be the bottleneck.");
-        past.setRecommendation("Open an extra scanning lane\nRedirect part of the arrivals to the North Gate");
+        past.setTitle("Gate A · Town & Beach: 3 similar long queue reports");
+        past.setSummary("3 reports about slow entry within 15 minutes at Gate A. Wristband scanning appears to be the bottleneck.");
+        past.setRecommendation("Open an extra scanning lane\nRedirect part of the arrivals to Gate B");
         past.setEvidence("{\"basedOn\":[\"3 long queue reports in 15 min\",\"density 61% (simulated sensor)\"],\"densitySource\":\"SIMULATED sensor feed\"}");
         past.setProvider("rule-based");
         past.setStatus(InsightStatus.ACKNOWLEDGED);
@@ -417,14 +417,14 @@ public class DemoSeeder {
         past.setCreatedAt(now.minus(338, ChronoUnit.MINUTES));
         insights.save(past);
 
-        LostFoundItem wallet = lost(f, cast.crowd().get(4), LostFoundKind.LOST, "Black wallet", "Black leather wallet with a student card, lost near the beach club bar", byCode.get("BEACH_CLUB"), now.minus(300, ChronoUnit.MINUTES));
+        LostFoundItem wallet = lost(f, cast.crowd().get(4), LostFoundKind.LOST, "Black wallet", "Black leather wallet with a student card, lost near the beach bar", byCode.get("BEACH_CLUB"), now.minus(300, ChronoUnit.MINUTES));
         lost(f, cast.staff().get("cristina").getUser(), LostFoundKind.FOUND, "Black leather wallet", "Handed in at the Info desk, found on the sand by the beach bar", byCode.get("BEACH_CLUB"), now.minus(95, ChronoUnit.MINUTES));
-        lost(f, cast.crowd().get(19), LostFoundKind.LOST, "Grey hoodie with keys", "Grey hoodie, keys with a red keychain in the pocket", byCode.get("SUNSET_STAGE"), now.minus(31, ChronoUnit.MINUTES));
+        lost(f, cast.crowd().get(19), LostFoundKind.LOST, "Grey hoodie with keys", "Grey hoodie, keys with a red keychain in the pocket", byCode.get("ARENA_STAGE"), now.minus(31, ChronoUnit.MINUTES));
         lost(f, cast.staff().get("cristina").getUser(), LostFoundKind.FOUND, "Sunglasses", "Ray-Ban style sunglasses, black frame", byCode.get("MAIN_STAGE"), now.minus(60, ChronoUnit.MINUTES));
 
         int[][] ratings = {{5, 5}, {4, 5}, {5, 4}, {4, 4}, {3, 4}, {5, 5}, {4, 3}, {5, 5}, {2, 3}, {4, 4}, {5, 4}, {4, 5}};
-        String[] comments = {"Felt safe the whole night, staff were quick when my friend got dizzy.", null, "Queues at the south gate were long in the afternoon.",
-                "Loved the heat alert, the free water saved us.", "Food court gets too crowded around 21:00.", null, "Toilets in camping need more checks.",
+        String[] comments = {"Felt safe the whole night, staff were quick when my friend got dizzy.", null, "Queues at Gate A were long in the afternoon.",
+                "Loved the heat alert, the free water saved us.", "Food Corner gets too crowded around 21:00.", null, "Toilets in camping need more checks.",
                 "The app showed which stage was less crowded, super useful!", "Waited a long time at the bar.", null, "Great vibe, clear signage.", "Lost & found desk got my phone back!"};
         for (int i = 0; i < ratings.length; i++) {
             Feedback fb = new Feedback();

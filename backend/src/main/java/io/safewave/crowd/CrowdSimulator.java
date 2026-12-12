@@ -49,7 +49,10 @@ public class CrowdSimulator {
 
     /** Demo control: push a zone towards a density for a while (e.g. headliner starts). */
     public void surge(UUID zoneId, int targetPct, Duration duration) {
-        surges.put(zoneId, new Surge(Math.max(0, Math.min(100, targetPct)), Instant.now().plus(duration)));
+        int target = Math.max(0, Math.min(100, targetPct));
+        surges.put(zoneId, new Surge(target, Instant.now().plus(duration)));
+        // Start close to the target so a live demo does not depend on how long the ramp takes.
+        state.merge(zoneId, target - 4.0, Math::max);
     }
 
     public void clearSurges() {
