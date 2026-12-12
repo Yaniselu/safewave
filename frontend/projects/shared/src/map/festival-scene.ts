@@ -71,6 +71,8 @@ export class FestivalScene {
   /** Objects that "build themselves" when they appear (scale.y 0 → 1). */
   private grow: { o: THREE.Object3D; t0: number }[] = [];
   private venueTops = new Map<string, number>();
+  private closures: THREE.Group | null = null;
+  private tapeMat: THREE.ShaderMaterial | null = null;
   private fly: Fly | null = null;
   private time = 0;
   private lastScreen = 0;
@@ -271,6 +273,70 @@ export class FestivalScene {
     this.route = g;
     this.scene.add(g);
     this.renderOnce();
+  }
+
+  /**
+   * Closed zones and walkways (set by organizers): barrier-tape stripes along closed paths and a
+   * red outline with a light red fill on closed zones. Navigation routes around them.
+   */
+  setClosures(paths: LngLat[][], rings: LngLat[][]) {
+    if (this.closures) {
+      this.scene.remove(this.closures);
+      this.closures.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m.material && m.material !== this.tapeMat) (m.material as THREE.Material).dispose(); });
+      this.closures = null;
+    }
+    if (this.disposed || (!paths.length && !rings.length)) { this.renderOnce(); return; }
+    this.tapeMat ??= new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `attribute float aDist; attribute float aSide; varying float vDist; varying float vSide;
+        void main() { vDist = aDist; vSide = aSide; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying float vDist; varying float vSide;
+        void main() {
+          float s = step(0.5, fract((vDist + vSide * 2.5) / 5.0));
+          vec3 col = mix(vec3(1.0, 0.23, 0.31), vec3(0.98, 0.97, 0.95), s);
+          gl_FragColor = vec4(col, 0.95);
+        }`,
+    });
+    const g = new THREE.Group();
+    const shadow = new THREE.MeshBasicMaterial({ color: '#2a0a0e', transparent: true, opacity: 0.45, depthWrite: false });
+    for (const path of paths) {
+      if (path.length < 2) continue;
+      const pts = path.map(([lng, lat]) => this.proj.en(lng, lat));
+      g.add(this.routeRibbon(pts, 9, shadow, 0.34));
+      g.add(this.routeRibbon(pts, 6, this.tapeMat, 0.36));
+    }
+    const fill = new THREE.MeshBasicMaterial({ color: '#ff3b4f', transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+    for (const ring of rings) {
+      if (ring.length < 3) continue;
+      const pts = ring.map(([lng, lat]) => this.proj.en(lng, lat));
+      g.add(this.routeRibbon([...pts, pts[0], pts[1]], 3.5, this.tapeMat, 0.38));
+      const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+      const area = new THREE.Mesh(new THREE.ShapeGeometry(shape), fill);
+      area.rotation.x = -Math.PI / 2;
+      area.position.y = 0.3;
+      g.add(area);
+    }
+    g.traverse((o) => (o.renderOrder = 19));
+    this.closures = g;
+    this.scene.add(g);
+    this.renderOnce();
+  }
+
+  /**
+   * Follow mode for live navigation: the camera trails the walker, pitched and turned the way
+   * they are walking (when the heading is known), with the walker in the lower part of the screen.
+   */
+  follow(lat: number, lng: number, headingDeg: number | null, radius = 150, ms = 850) {
+    const [x, z] = this.proj.xz(lng, lat);
+    const cur = this.camState();
+    let theta = cur.theta;
+    if (headingDeg != null) {
+      // Turn the short way round (355° → 5° is a 10° turn, not 350°).
+      const want = -THREE.MathUtils.degToRad(headingDeg);
+      theta = cur.theta + THREE.MathUtils.euclideanModulo(want - cur.theta + Math.PI, Math.PI * 2) - Math.PI;
+    }
+    const ahead = radius * 0.28;
+    this.startFly({ tx: x - Math.sin(theta) * ahead, tz: z - Math.cos(theta) * ahead, radius, theta, phi: 0.92 }, ms);
   }
 
   /** Frames a route (top-down-ish, rotated like the site plan) so the whole walk is visible. */

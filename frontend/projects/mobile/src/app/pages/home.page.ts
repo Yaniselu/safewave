@@ -6,6 +6,8 @@ import {
   ApiService, AuthService, IconComponent, LEVEL_LABEL, MyHelpRequest, MyReport,
   NumberTickerComponent, STATUS_LABEL, HELP_STATUS_LABEL, TimeAgoPipe, compact, densityColor } from '@sw/shared';
 import { FestivalStore } from '../core/festival.store';
+import { LineupStore, clock } from '../core/lineup.store';
+import { SquadStore, friendColor } from '../core/squad.store';
 
 @Component({
   selector: 'sw-home',
@@ -18,6 +20,14 @@ export class HomePage implements OnInit {
   readonly store = inject(FestivalStore);
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
+  readonly lineup = inject(LineupStore);
+  readonly squad = inject(SquadStore);
+  readonly friendColor = friendColor;
+  readonly clock = clock;
+  /** The next favourite set, for the line-up card. */
+  readonly nextFav = computed(() => this.lineup.favorites().find((p) => Date.parse(p.startsAt) > this.lineup.now()) ?? null);
+  readonly squadFaces = computed(() => this.squad.friends().slice(0, 4));
+  readonly squadOnMap = computed(() => this.squad.friends().filter((f) => f.position).length);
   readonly reports = signal<MyReport[]>([]);
   readonly help = signal<MyHelpRequest[]>([]);
   readonly statusLabel = STATUS_LABEL;
@@ -77,6 +87,8 @@ export class HomePage implements OnInit {
   ngOnInit() {
     this.loadMine();
     this.store.ensureLoaded();
+    this.lineup.ensureLoaded();
+    this.squad.ensureLoaded();
   }
 
   async loadMine() {
@@ -88,8 +100,14 @@ export class HomePage implements OnInit {
   }
 
   async refresh(ev: CustomEvent) {
-    await Promise.all([this.store.ensureLoaded(true), this.loadMine()]);
+    await Promise.all([this.store.ensureLoaded(true), this.loadMine(), this.lineup.ensureLoaded(true), this.squad.ensureLoaded(true)]);
     (ev.target as HTMLIonRefresherElement).complete();
+  }
+
+  initialsOf(name: string) { return name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase(); }
+  minsTo(iso: string) {
+    const m = Math.round((Date.parse(iso) - this.lineup.now()) / 60_000);
+    return m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `at ${clock(iso)}`;
   }
 
   greeting(): string {

@@ -2,20 +2,41 @@
   @if (store.bundle(); as b) {
     <sw-festival-map [bundle]="b" [crowd]="store.crowd()" [attention]="store.attention()" [selectedZoneId]="selectedZone()?.id ?? null"
       [showHeat]="showHeat()" [showVenues]="showVenues()" [userLocation]="location.position()" [pins]="target()" [route]="routePoints()"
-      (zoneSelected)="selectZone($event)" (venueSelected)="selectVenue($event)" />
+      [people]="people()" [closures]="store.closures()"
+      (zoneSelected)="selectZone($event)" (venueSelected)="selectVenue($event)" (personSelected)="selectPerson($event)" />
   } @else {
     <div class="loading"><div class="skeleton" style="width:100%;height:100%;border-radius:0"></div></div>
   }
 
-  <header class="bar glass">
-    <div>
-      <p class="eyebrow">Live crowd map</p>
-      <h1>{{ store.festival()?.name }}</h1>
-    </div>
-    <sw-crowd-legend />
-  </header>
+  @if (live() && dest() && route()) {
+    <!-- Turn-by-turn banner -->
+    <header class="turn glass" [class.done]="arrived()" role="status" aria-live="polite">
+      @if (arrived()) {
+        <span class="ti ok"><sw-icon name="circle-check" [size]="30" /></span>
+        <div class="tt"><b>You've arrived</b><small>{{ dest()!.name }}</small></div>
+      } @else if (nextStep(); as n) {
+        <span class="ti"><sw-icon [name]="turnIcon(n.kind)" [size]="30" [stroke]="2.4" /></span>
+        <div class="tt"><b class="mono">{{ n.meters < 1000 ? n.meters + ' m' : (n.meters / 1000).toFixed(1) + ' km' }}</b><small>{{ n.text }}</small></div>
+        @if (thenStep(); as t) { <span class="then"><small>then</small><sw-icon [name]="turnIcon(t.kind)" [size]="16" /></span> }
+      }
+      @if (location.position()?.simulated) { <span class="sim-badge tsim">{{ demoWalk() ? 'Demo walk' : 'Demo location' }}</span> }
+    </header>
+  } @else {
+    <header class="bar glass">
+      <div>
+        <p class="eyebrow">Live crowd map</p>
+        <h1>{{ store.festival()?.name }}</h1>
+      </div>
+      <sw-crowd-legend />
+    </header>
+  }
 
-  <div class="quick">
+  @if (store.closures().length && !live()) {
+    <div class="closed glass" role="status"><sw-icon name="construction" [size]="15" />
+      <span>{{ store.closures().length === 1 ? (store.closures()[0].zoneName ?? 'A walkway') + ' is closed' : store.closures().length + ' areas closed' }} · routes go around</span></div>
+  }
+
+  <div class="quick" [class.hide]="live()">
     <button class="q glass where" (click)="openSearch()"><sw-icon name="search" [size]="15" /> Where to?</button>
     @for (k of quick; track k.key) {
       <button class="q glass" (click)="goNearest(k.key)" [disabled]="!walk()" [attr.aria-label]="'Route to the nearest ' + k.label"><sw-icon [name]="k.icon" [size]="15" /> {{ k.label }}</button>
@@ -25,9 +46,32 @@
   <div class="tools">
     <button class="t glass" [class.on]="showHeat()" (click)="showHeat.set(!showHeat())" aria-label="Toggle crowd heat"><sw-icon name="flame" /></button>
     <button class="t glass" [class.on]="showVenues()" (click)="showVenues.set(!showVenues())" aria-label="Toggle services"><sw-icon name="layers" /></button>
+    @if (squad.people().length) {
+      <button class="t glass" [class.on]="showFriends()" (click)="showFriends.set(!showFriends())" aria-label="Toggle friends"><sw-icon name="users" /></button>
+    }
     <button class="t glass" (click)="locate()" [disabled]="locating()" aria-label="Show my location"><sw-icon [name]="locating() ? 'loader' : 'locate'" /></button>
   </div>
-  @if (location.position()?.simulated) { <span class="simloc sim-badge">Demo location</span> }
+  @if (location.position()?.simulated) { <span class="simloc sim-badge">{{ demoWalk() ? 'Demo walk' : 'Demo location' }}</span> }
+
+  @if (person(); as p) {
+    <section class="sheet glass" role="dialog" [attr.aria-label]="p.name">
+      <button class="x" (click)="close()" aria-label="Close"><sw-icon name="x" [size]="18" /></button>
+      <div class="head venue">
+        <span class="vi pav" [style.background]="p.color">{{ p.kind === 'meetup' ? '★' : p.name.slice(0, 1) }}</span>
+        <div class="ht">
+          <span class="eyebrow">{{ p.kind === 'meetup' ? 'Meeting point' : 'Friend' }}</span>
+          <h2>{{ personFriend()?.name ?? p.name }}</h2>
+          <span class="faint">
+            @if (personDistance() !== null) { {{ personDistance()! < 1000 ? personDistance() + ' m away' : (personDistance()! / 1000).toFixed(1) + ' km away' }} }
+            @if (p.accuracy) { · ±{{ p.accuracy }} m }
+            @if (p.stale) { · last seen a while ago }
+          </span>
+        </div>
+      </div>
+      @if (p.simulated) { <p class="src faint"><span class="sim-badge">Simulated</span> Demo friend moving along the paths.</p> }
+      <div class="cta"><button class="btn primary block" (click)="showPerson(p.id, true)" [disabled]="!walk()"><sw-icon name="navigation" [size]="16" /> Walk to {{ p.kind === 'meetup' ? 'meeting point' : p.name }}</button></div>
+    </section>
+  }
 
   @if (selectedZone(); as z) {
     <section class="sheet glass" [class.open]="expanded()" role="dialog" [attr.aria-label]="z.name">
@@ -130,7 +174,7 @@
 
   <!-- Active route: walking time, distance and how it deals with crowds. Recomputed live. -->
   @if (dest(); as d) {
-    <section class="sheet glass nav" role="dialog" aria-label="Directions">
+    <section class="sheet glass nav" [class.livenav]="live()" role="dialog" aria-label="Directions">
       <button class="x" (click)="endNav()" aria-label="End navigation"><sw-icon name="x" [size]="18" /></button>
       <div class="head venue">
         <span class="vi" [style.color]="d.color" [style.borderColor]="d.color"><sw-icon [name]="d.icon" [size]="22" /></span>
@@ -149,6 +193,22 @@
         </div>
       }
       @if (route(); as r) {
+        @if (live()) {
+          <div class="eta live">
+            <div><b class="mono">{{ r.minutes }}</b><small>min</small></div>
+            <div><b class="mono">{{ r.meters < 1000 ? r.meters : (r.meters / 1000).toFixed(1) }}</b><small>{{ r.meters < 1000 ? 'm left' : 'km left' }}</small></div>
+            <div><b class="mono">{{ eta() }}</b><small>arrival</small></div>
+          </div>
+          @if (r.closedAvoided.length) { <div class="alt warn"><sw-icon name="construction" [size]="16" /><span>Going around {{ r.closedAvoided.join(', ') }} (closed)</span></div> }
+          <div class="cta live-cta">
+            <button class="btn round" [class.on]="voice()" (click)="voice.set(!voice())" [attr.aria-label]="voice() ? 'Mute voice' : 'Voice on'"><sw-icon [name]="voice() ? 'bell-ring' : 'bell'" [size]="16" /></button>
+            @if (location.position()?.simulated && !arrived()) {
+              @if (demoWalk()) { <button class="btn" (click)="stopDemoWalk()"><sw-icon name="pause" [size]="15" /> Pause demo</button> }
+              @else { <button class="btn" (click)="startDemoWalk()"><sw-icon name="footprints" [size]="15" /> Demo walk</button> }
+            }
+            <button class="btn danger grow" (click)="endNav()"><sw-icon name="x" [size]="15" /> {{ arrived() ? 'Done' : 'End' }}</button>
+          </div>
+        } @else {
         <div class="eta">
           <div><b class="mono">{{ r.minutes }}</b><small>min walk</small></div>
           <div><b class="mono">{{ r.meters < 1000 ? r.meters : (r.meters / 1000).toFixed(1) }}</b><small>{{ r.meters < 1000 ? 'metres' : 'km' }}</small></div>
@@ -161,10 +221,17 @@
         } @else {
           <div class="alt"><sw-icon name="circle-check" [size]="16" /><span>Clear path, no crowded areas on the way.</span></div>
         }
+        @if (r.closedAvoided.length) {
+          <div class="alt warn"><sw-icon name="construction" [size]="16" /><span>{{ r.closedAvoided.join(', ') }} is closed: this route goes around it.</span></div>
+        }
         @if (r.via.length > 1) { <p class="via faint">Via {{ r.via.join(' → ') }}</p> }
-        <p class="src faint">Shortest walking route on the festival paths. Crowd estimates are simulated in this demo.</p>
+        <div class="cta"><button class="btn primary block lg" (click)="startLive()"><sw-icon name="navigation-2" [size]="17" /> Start</button></div>
+        <p class="src faint">Shortest walking route on the festival paths, live with GPS. Crowd estimates are simulated in this demo.</p>
+        }
       } @else if (walkError()) {
         <p class="desc muted">Routes are unavailable right now. The map and the place list still work.</p>
+      } @else if (walk() && origin()) {
+        <p class="desc muted">No open way there right now: the organisers closed the area. Pick another place or check the announcements.</p>
       } @else if (!origin()) {
         <p class="desc muted">Finding your location…</p>
       } @else {

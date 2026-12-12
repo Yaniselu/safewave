@@ -22,6 +22,63 @@ export class ApiService {
   crowd(festivalId: string) { return this.http.get<M.ZoneCrowd[]>(`/api/festivals/${festivalId}/crowd`); }
   activeAlerts(festivalId: string) { return this.http.get<M.AlertView[]>(`/api/festivals/${festivalId}/alerts`); }
 
+  // ----- line-up
+  lineup(festivalId: string) { return this.http.get<M.LineupView>(`/api/festivals/${festivalId}/lineup`); }
+  star(performanceId: string, on: boolean) {
+    return on ? this.http.put<void>(`/api/performances/${performanceId}/favorite`, {}) : this.http.delete<void>(`/api/performances/${performanceId}/favorite`);
+  }
+  opsLineup(festivalId: string) { return this.http.get<M.LineupView>(`/api/ops/festivals/${festivalId}/lineup`); }
+  createPerformance(festivalId: string, body: M.PerformanceSave) { return this.http.post<M.PerformanceView>(`/api/ops/festivals/${festivalId}/lineup`, body); }
+  updatePerformance(id: string, body: M.PerformanceSave) { return this.http.put<M.PerformanceView>(`/api/ops/performances/${id}`, body); }
+  delayPerformance(id: string, minutes: number, note: string | null, cascade: boolean) {
+    return this.http.post<M.PerformanceView[]>(`/api/ops/performances/${id}/delay`, { minutes, note, cascade });
+  }
+  cancelPerformance(id: string, note: string | null) { return this.http.post<M.PerformanceView>(`/api/ops/performances/${id}/cancel`, { note }); }
+  restorePerformance(id: string) { return this.http.post<M.PerformanceView>(`/api/ops/performances/${id}/restore`, {}); }
+  deletePerformance(id: string) { return this.http.delete<void>(`/api/ops/performances/${id}`); }
+  setNotice(festivalId: string, notice: string | null, level: M.NoticeLevel) {
+    return this.http.put<M.LineupView>(`/api/ops/festivals/${festivalId}/notice`, { notice, level });
+  }
+
+  // ----- squad
+  squad() { return this.http.get<M.SquadView>('/api/squad'); }
+  addFriend(code: string) { return this.http.post<M.SquadView>('/api/squad/requests', { code }); }
+  acceptFriend(requestId: string) { return this.http.post<M.SquadView>(`/api/squad/requests/${requestId}/accept`, {}); }
+  dismissFriend(requestId: string) { return this.http.delete<M.SquadView>(`/api/squad/requests/${requestId}`); }
+  removeFriend(userId: string) { return this.http.delete<M.SquadView>(`/api/squad/friends/${userId}`); }
+  shareLocation(minutes: number) { return this.http.put<M.SquadView>('/api/squad/sharing', { minutes }); }
+  sendLocation(body: { lat: number; lng: number; accuracy: number | null; heading: number | null; simulated: boolean }) {
+    return this.http.post<void>('/api/squad/location', body);
+  }
+  createMeetup(body: { label: string; lat: number; lng: number; meetAt?: string | null }) { return this.http.post<M.SquadView>('/api/squad/meetups', body); }
+  deleteMeetup(id: string) { return this.http.delete<M.SquadView>(`/api/squad/meetups/${id}`); }
+
+  // ----- safety (closures & evacuation)
+  closures(festivalId: string) { return this.http.get<M.ClosureView[]>(`/api/festivals/${festivalId}/closures`); }
+  closeArea(festivalId: string, body: { zoneId?: string | null; path?: M.LngLat[] | null; reason: string }) {
+    return this.http.post<M.ClosureView>(`/api/ops/festivals/${festivalId}/closures`, body);
+  }
+  reopenArea(id: string) { return this.http.delete<void>(`/api/ops/closures/${id}`); }
+  startEvacuation(festivalId: string, message: string) { return this.http.post<M.Evacuation>(`/api/ops/festivals/${festivalId}/evacuation`, { message }); }
+  endEvacuation(festivalId: string) { return this.http.delete<M.Evacuation>(`/api/ops/festivals/${festivalId}/evacuation`); }
+
+  // ----- admin
+  accounts(q?: string, role?: M.Role | null) {
+    let params = new HttpParams();
+    if (q) params = params.set('q', q);
+    if (role) params = params.set('role', role);
+    return this.http.get<M.AccountList>('/api/admin/accounts', { params });
+  }
+  createAccount(body: { email: string; name: string; role: M.Role }) { return this.http.post<M.AccountCredentials>('/api/admin/accounts', body); }
+  updateAccount(id: string, body: { role?: M.Role; disabled?: boolean; name?: string }) { return this.http.patch<M.AccountView>(`/api/admin/accounts/${id}`, body); }
+  resetAccountPassword(id: string) { return this.http.post<M.AccountCredentials>(`/api/admin/accounts/${id}/reset-password`, {}); }
+  audit(limit = 150, action?: string) {
+    let params = new HttpParams().set('limit', limit);
+    if (action) params = params.set('action', action);
+    return this.http.get<M.AuditView[]>('/api/admin/audit', { params });
+  }
+  changePassword(currentPassword: string, newPassword: string) { return this.http.post<void>('/api/me/password', { currentPassword, newPassword }); }
+
   // ----- participant
   createReport(festivalId: string, data: { category: M.ReportCategory; description?: string; zoneId?: string | null; lat?: number | null; lng?: number | null; photo?: Blob | null }) {
     const fd = new FormData();

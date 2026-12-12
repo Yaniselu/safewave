@@ -28,7 +28,12 @@ export interface FestivalSummary {
 }
 export interface FestivalDetail extends FestivalSummary {
   centerLat: number; centerLng: number; defaultZoom: number; bearing: number; emergencyInfo: string;
+  notice: string | null; noticeLevel: NoticeLevel | null; evacuation: Evacuation;
 }
+export type NoticeLevel = 'INFO' | 'DELAY' | 'WARNING';
+export interface Evacuation { active: boolean; message: string | null; startedAt: string | null; }
+/** A zone or walkway segment closed by organizers; navigation routes around it. */
+export interface ClosureView { id: string; zoneId: string | null; zoneName: string | null; path: LngLat[] | null; reason: string; createdAt: string; }
 export interface ZoneView {
   id: string; code: string; name: string; kind: ZoneKind; description: string; capacity: number;
   polygon: LngLat[]; centerLat: number; centerLng: number;
@@ -43,7 +48,7 @@ export interface ZoneCrowd {
 }
 export interface ZoneAttention { zoneId: string; activeReports: number; flagged: boolean; }
 export interface MapBundle {
-  festival: FestivalDetail; zones: ZoneView[]; venues: VenueView[]; crowd: ZoneCrowd[]; attention: ZoneAttention[];
+  festival: FestivalDetail; zones: ZoneView[]; venues: VenueView[]; crowd: ZoneCrowd[]; attention: ZoneAttention[]; closures: ClosureView[];
 }
 
 export interface EventView { id: number; kind: string; message: string; internal: boolean; actor: string; createdAt: string; }
@@ -95,7 +100,7 @@ export interface AlertView {
   priority: AlertPriority; source: 'MANUAL' | 'AI_ASSISTED' | 'SYSTEM'; active: boolean; publishedAt: string; expiresAt: string | null;
 }
 export interface NotificationView {
-  id: string; kind: 'REPORT_UPDATE' | 'HELP_UPDATE' | 'ALERT' | 'CROWD' | 'SYSTEM'; title: string; body: string;
+  id: string; kind: 'REPORT_UPDATE' | 'HELP_UPDATE' | 'ALERT' | 'CROWD' | 'SYSTEM' | 'LINEUP' | 'FRIEND'; title: string; body: string;
   refType: string | null; refId: string | null; read: boolean; createdAt: string;
 }
 
@@ -178,3 +183,31 @@ export interface VeloAction {
 }
 export interface VeloReply { reply: string; actions: VeloAction[]; engine: string; emergency: boolean; }
 export interface VeloStatus { name: string; engine: string; ai: boolean; }
+
+// ----- line-up
+export type PerformanceStatus = 'SCHEDULED' | 'DELAYED' | 'CANCELLED';
+export interface StageView { id: string; name: string; zoneId: string | null; }
+export interface PerformanceView {
+  id: string; stageId: string; stage: string; zoneId: string | null; artist: string; genre: string | null; description: string | null;
+  startsAt: string; endsAt: string; originalStartsAt: string; delayMinutes: number; status: PerformanceStatus; note: string | null;
+  favorite: boolean; fans: number; updatedAt: string;
+}
+export interface LineupView { notice: string | null; noticeLevel: NoticeLevel | null; stages: StageView[]; performances: PerformanceView[]; serverTime: string; }
+export interface PerformanceSave { stageId: string; artist: string; genre?: string | null; description?: string | null; startsAt: string; endsAt: string; }
+
+// ----- squad
+export interface SquadPosition { lat: number; lng: number; accuracy: number | null; heading: number | null; simulated: boolean; updatedAt: string; }
+export interface SquadFriend { userId: string; name: string; avatarUrl: string | null; since: string | null; sharing: boolean; position: SquadPosition | null; }
+export interface SquadRequest { id: string; userId: string; name: string; createdAt: string; }
+export interface SquadMeetup { id: string; createdBy: string; createdByName: string; label: string; lat: number; lng: number; meetAt: string | null; expiresAt: string; }
+export interface SquadView {
+  friendCode: string; sharing: { active: boolean; until: string | null }; friends: SquadFriend[];
+  incoming: SquadRequest[]; outgoing: SquadRequest[]; meetups: SquadMeetup[];
+}
+export interface SquadLocationEvent { userId: string; name: string; position: SquadPosition | null; }
+
+// ----- admin
+export interface AccountView { id: string; email: string; name: string; role: Role; disabled: boolean; createdAt: string; lastLogin: string | null; teams: string[]; }
+export interface AccountList { accounts: AccountView[]; participants: number; organizers: number; }
+export interface AccountCredentials { account: AccountView; temporaryPassword: string; }
+export interface AuditView { id: number; at: string; actor: string; action: string; entityType: string | null; entityId: string | null; detail: string | null; }

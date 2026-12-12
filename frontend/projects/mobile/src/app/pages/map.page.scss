@@ -68,3 +68,25 @@ sw-festival-map { --sw-map-attrib-bottom: calc(env(safe-area-inset-bottom, 0px) 
   input { width: 18px; height: 18px; accent-color: var(--sw-lime); } }
 .alt.warn { background: rgba(255, 196, 61, .08); border-color: rgba(255, 196, 61, .3); color: #ffd98a; }
 .via { font-size: 12.5px; margin: 2px 4px 0; }
+
+// ───────── live turn-by-turn
+.turn { position: absolute; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; right: 12px; border-radius: 26px;
+  padding: 14px 16px; display: flex; align-items: center; gap: 14px; background: rgba(18, 19, 21, .88); border-color: rgba(214, 243, 60, .35);
+  animation: up .35s var(--sw-ease);
+  &.done { border-color: rgba(47, 224, 155, .5); } }
+.ti { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; flex: none; background: var(--sw-lime); color: var(--sw-accent-ink);
+  &.ok { background: var(--sw-green); color: #00170d; } }
+.tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+  b { font: 750 26px/1.05 var(--sw-font-display); letter-spacing: -.01em; } small { font-size: 15px; color: var(--sw-text-2); font-weight: 560; } }
+.then { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 10px; border-radius: 14px; background: var(--sw-surface-2); color: var(--sw-text-2);
+  small { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; } }
+.tsim { position: absolute; right: 14px; bottom: -11px; background: #141517; }
+.closed { position: absolute; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 132px); left: 12px; display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; color: #ffc2cc; border-color: rgba(255, 77, 109, .45); background: rgba(60, 10, 20, .7); }
+.screen:has(.sheet) .closed { opacity: 0; pointer-events: none; }
+.quick.hide { opacity: 0; pointer-events: none; }
+.sheet.livenav { padding-top: 16px; .head { display: none; } .x { display: none; } }
+.eta.live { justify-content: space-between; margin: 0 0 12px; gap: 10px;
+  div { flex: 1; display: flex; flex-direction: column; align-items: center; background: var(--sw-surface-2); border: 1px solid var(--sw-line); border-radius: 18px; padding: 10px 6px; } }
+.live-cta { display: flex; gap: 8px; .grow { flex: 1; } .btn.on { background: var(--sw-surface-3); } }
+.venue .pav { border: 0; color: #0c0c0d; font: 800 20px var(--sw-font-display); }

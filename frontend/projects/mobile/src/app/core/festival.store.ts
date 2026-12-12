@@ -1,8 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { NativeService } from './native.service';
 import { firstValueFrom } from 'rxjs';
 import {
-  AlertView, ApiService, AuthService, MapBundle, NotificationView, RealtimeService, ToastService, ZoneAttention, ZoneCrowd, TicketView } from '@sw/shared';
+  AlertView, ApiService, AuthService, ClosureView, Evacuation, MapBundle, NoticeLevel, NotificationView, RealtimeService, ToastService,
+  ZoneAttention, ZoneCrowd, TicketView } from '@sw/shared';
 
 /** Participant-side state for the selected festival, kept live over WebSocket. */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +14,7 @@ export class FestivalStore {
   private readonly realtime = inject(RealtimeService);
   private readonly toast = inject(ToastService);
   private readonly device = inject(NativeService);
+  private readonly router = inject(Router);
 
   readonly bundle = signal<MapBundle | null>(null);
   readonly crowd = signal<ZoneCrowd[]>([]);
@@ -21,6 +24,11 @@ export class FestivalStore {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly lastNotification = signal<NotificationView | null>(null);
+  /** Areas and walkways closed by the organisers: drawn on the map and avoided by every route. */
+  readonly closures = signal<ClosureView[]>([]);
+  /** Festival-wide banner (e.g. "Gates open 30 min late"). */
+  readonly notice = signal<{ text: string; level: NoticeLevel } | null>(null);
+  readonly evacuation = signal<Evacuation>({ active: false, message: null, startedAt: null });
   /** Tickets this account verified (any festival). */
   readonly tickets = signal<TicketView[]>([]);
   readonly ticket = computed(() => this.tickets().find((t) => t.festivalId === this.festivalId()) ?? null);
@@ -48,6 +56,9 @@ export class FestivalStore {
       ]);
       firstValueFrom(this.api.myTickets()).then((t) => this.tickets.set(t)).catch(() => undefined);
       this.bundle.set(bundle);
+      this.closures.set(bundle.closures ?? []);
+      this.notice.set(bundle.festival.notice ? { text: bundle.festival.notice, level: bundle.festival.noticeLevel ?? 'INFO' } : null);
+      this.setEvacuation(bundle.festival.evacuation ?? { active: false, message: null, startedAt: null });
       this.crowd.set(bundle.crowd);
       this.attention.set(bundle.attention);
       this.alerts.set(alerts);
@@ -83,6 +94,34 @@ export class FestivalStore {
       this.systemNotify(`note:${e.data.id}`, e.data.title, e.data.body);
     });
     this.realtime.on('demo.reset').subscribe(() => this.ensureLoaded(true));
+    this.realtime.on<ClosureView>('closure.created').subscribe((e) => {
+      this.closures.update((l) => [...l.filter((c) => c.id !== e.data.id), e.data]);
+      this.toast.show('alert', `Closed: ${e.data.zoneName ?? 'a walkway'}`, `${e.data.reason}. Routes now go around it.`, 7000);
+      this.device.warning();
+    });
+    this.realtime.on<ClosureView>('closure.ended').subscribe((e) => {
+      this.closures.update((l) => l.filter((c) => c.id !== e.data.id));
+      this.toast.show('success', `Reopened: ${e.data.zoneName ?? 'walkway'}`, 'You can walk through again.', 5000);
+    });
+    this.realtime.on<{ notice: string | null; level: NoticeLevel | null }>('festival.notice').subscribe((e) => {
+      this.notice.set(e.data.notice ? { text: e.data.notice, level: e.data.level ?? 'INFO' } : null);
+      if (e.data.notice) {
+        this.toast.show(e.data.level === 'WARNING' ? 'alert' : 'info', 'Festival update', e.data.notice, 8000);
+        this.systemNotify('festival-notice', 'Festival update', e.data.notice);
+      }
+    });
+    this.realtime.on<Evacuation>('evacuation').subscribe((e) => this.setEvacuation(e.data));
+  }
+
+  /** Evacuation takes over the screen on every phone until the organisers end it. */
+  private setEvacuation(e: Evacuation) {
+    const was = this.evacuation().active;
+    this.evacuation.set(e);
+    if (e.active && !was) {
+      this.device.error();
+      this.device.notify('evacuation', 'Evacuation: follow the exit route', e.message ?? 'Open SAFEWAVE for the way to the nearest exit.');
+      this.router.navigateByUrl('/evacuate');
+    }
   }
 
   /** Lock-screen notification, only when the app is in the background (the toast covers the foreground). */

@@ -38,12 +38,70 @@
   &.sw-pin-critical { background: #ff4d6d; color: #22000a; animation: sw-bob 1.4s ease-in-out infinite; }
   &.sw-pin-help { background: #d6f33c; color: #151a02; }
 }
-.sw-me {
-  width: 16px; height: 16px; border-radius: 50%; background: #d6f33c; border: 3px solid #fff;
-  box-shadow: 0 0 0 0 rgba(214, 243, 60, 0.6); animation: sw-me 2s infinite;
-}
 .sw-pick { color: #d6f33c; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6)); animation: sw-drop 0.35s var(--sw-ease); }
 @keyframes sw-ring { 0% { opacity: 0.9; transform: scale(0.9); } 100% { opacity: 0; transform: scale(1.5); } }
 @keyframes sw-me { 0% { box-shadow: 0 0 0 0 rgba(214, 243, 60, 0.55); } 80% { box-shadow: 0 0 0 18px rgba(214, 243, 60, 0); } 100% { box-shadow: 0 0 0 0 rgba(214, 243, 60, 0); } }
 @keyframes sw-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
 @keyframes sw-drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+// You: a dot, a heading cone and a GPS accuracy ring sized to the map (--acc is set per frame).
+.sw-me {
+  position: relative; width: 18px; height: 18px; pointer-events: none;
+  .dot {
+    position: absolute; inset: 0; border-radius: 50%; background: #d6f33c; border: 3px solid #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); animation: sw-me 2s infinite;
+  }
+  .acc {
+    position: absolute; left: 50%; top: 50%; width: var(--acc, 0); height: var(--acc, 0); translate: -50% -50%;
+    border-radius: 50%; background: rgba(214, 243, 60, 0.12); border: 1px solid rgba(214, 243, 60, 0.45);
+    transition: width 0.4s, height 0.4s;
+  }
+  .cone {
+    display: none; position: absolute; left: 50%; bottom: 50%; width: 44px; height: 44px; margin-left: -22px;
+    transform-origin: 50% 100%; rotate: var(--hd, 0deg);
+    background: radial-gradient(circle at 50% 100%, rgba(214, 243, 60, 0.55), rgba(214, 243, 60, 0) 70%);
+    clip-path: polygon(50% 100%, 12% 0, 88% 0);
+  }
+  &.heading .cone { display: block; }
+  &.sim .dot { background: repeating-linear-gradient(45deg, #d6f33c 0 3px, #9fb52a 3px 6px); }
+}
+
+// Friends: an initials bubble in their colour, a heading tick and an accuracy ring.
+.sw-friend {
+  --c: #7cc4ff;
+  position: relative; display: block; width: 34px; height: 34px;
+  padding: 0; background: none; border: 0; cursor: pointer; color: inherit;
+  .bub {
+    position: relative; z-index: 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    font: 800 12.5px/1 var(--sw-font-display, var(--sw-font)); letter-spacing: 0.02em; color: #0c0c0d;
+    background: var(--c); border: 3px solid #0c0c0d; box-shadow: 0 0 0 2px var(--c), 0 8px 18px -6px rgba(0, 0, 0, 0.8);
+    transition: transform 0.18s var(--sw-ease, ease);
+  }
+  &:hover .bub, &:focus-visible .bub { transform: scale(1.1); }
+  .nm {
+    position: absolute; left: 50%; top: calc(100% + 4px); translate: -50% 0; z-index: 2;
+    font: 600 10.5px/1 var(--sw-font); white-space: nowrap; color: #eeefe9; background: rgba(12, 12, 13, 0.82);
+    border: 1px solid var(--sw-line, rgba(255, 255, 255, 0.1)); padding: 3px 7px; border-radius: 999px;
+  }
+  .acc {
+    position: absolute; left: 50%; top: 50%; width: var(--acc, 0); height: var(--acc, 0); translate: -50% -50%;
+    border-radius: 50%; background: color-mix(in srgb, var(--c) 14%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--c) 60%, transparent); pointer-events: none;
+    transition: width 0.6s, height 0.6s;
+  }
+  .hd {
+    display: none; position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 1;
+    rotate: var(--hd, 0deg);
+    &::before {
+      content: ''; position: absolute; left: -7px; top: -29px;
+      border: 7px solid transparent; border-bottom: 10px solid var(--c);
+    }
+  }
+  &.heading .hd { display: block; }
+  &.sim .bub { background: repeating-linear-gradient(45deg, var(--c) 0 4px, color-mix(in srgb, var(--c) 70%, #fff) 4px 8px); }
+  &.stale { opacity: 0.55; .bub { filter: grayscale(0.7); } .acc { display: none; } }
+  &.meetup {
+    .bub { border-radius: 10px 10px 10px 2px; rotate: -45deg; font-size: 15px; }
+    .bub { color: #0c0c0d; }
+  }
+}

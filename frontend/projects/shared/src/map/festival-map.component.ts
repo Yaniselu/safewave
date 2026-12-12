@@ -1,13 +1,20 @@
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, computed, effect, inject, input, output, signal, viewChild,
 } from '@angular/core';
-import { LngLat, MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
+import { ClosureView, LngLat, MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
 import { IconComponent } from '../ui/icon.component';
 import { ICONS } from '../ui/icons';
 import { Basemap, FestivalScene } from './festival-scene';
 import { VENUE_META } from './venue-meta';
 
 export interface MapPin { id: string; lat: number; lng: number; kind: 'report' | 'help'; priority: Priority; label: string; }
+/** A friend (or meeting point) shown live on the map. */
+export interface MapPerson {
+  id: string; name: string; lat: number; lng: number; accuracy: number | null; heading: number | null;
+  color: string; simulated: boolean; stale: boolean; kind?: 'friend' | 'meetup';
+}
+/** Where the user is: a blue dot with a heading cone and an accuracy ring. */
+export interface MapUser { lat: number; lng: number; heading?: number | null; accuracy?: number | null; simulated?: boolean; }
 
 const BASEMAP_URL = 'assets/maps/costinesti-basemap.geojson';
 let basemap: Promise<Basemap> | null = null;
@@ -17,6 +24,10 @@ interface Marker {
   wrap: HTMLDivElement; el: HTMLElement; lng: number; lat: number; h: number; minor?: boolean;
   /** Higher wins when two markers overlap on screen; Infinity never hides. */
   prio: number; anchor: 'center' | 'bottom' | 'label'; w?: number; hh?: number; below?: number; id?: string;
+  /** GPS accuracy in metres: drawn as a ring scaled to the map. */
+  acc?: number;
+  /** Compass heading in degrees, turned to match the camera on every layout. */
+  hd?: number;
 }
 
 /**
@@ -78,7 +89,9 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   readonly attention = input<ZoneAttention[]>([]);
   readonly pins = input<MapPin[]>([]);
   readonly selectedZoneId = input<string | null>(null);
-  readonly userLocation = input<{ lat: number; lng: number } | null>(null);
+  readonly userLocation = input<MapUser | null>(null);
+  readonly people = input<MapPerson[]>([]);
+  readonly closures = input<ClosureView[]>([]);
   readonly pickedLocation = input<{ lat: number; lng: number } | null>(null);
   /** A walking route to draw ([lng, lat] points), or null. The camera frames it when it changes. */
   readonly route = input<LngLat[] | null>(null);
@@ -91,6 +104,7 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   readonly zoneSelected = output<ZoneView>();
   readonly venueSelected = output<string>();
   readonly pinSelected = output<MapPin>();
+  readonly personSelected = output<string>();
   readonly mapClicked = output<{ lat: number; lng: number }>();
 
   readonly failed = signal(false);
@@ -104,6 +118,7 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   private labels: (Marker & { id: string })[] = [];
   private pinMarkers: Marker[] = [];
   private user: Marker | null = null;
+  private personMarkers = new Map<string, Marker & { person: MapPerson }>();
   private pick: Marker | null = null;
   private layoutQueued = false;
 
@@ -116,7 +131,9 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   constructor() {
     effect(() => { this.densityById(); this.attention(); this.selectedZoneId(); this.zone.runOutsideAngular(() => this.updateCrowd()); });
     effect(() => { const p = this.pins(); this.zone.runOutsideAngular(() => this.renderPins(p)); });
-    effect(() => { const u = this.userLocation(); this.zone.runOutsideAngular(() => (this.user = this.single(this.user, u, 'sw-me', null, false))); });
+    effect(() => { const u = this.userLocation(); this.zone.runOutsideAngular(() => this.renderUser(u)); });
+    effect(() => { const p = this.people(); this.zone.runOutsideAngular(() => this.renderPeople(p)); });
+    effect(() => { const c = this.closures(); this.zone.runOutsideAngular(() => this.drawClosures(c)); });
     effect(() => { const p = this.pickedLocation(); this.zone.runOutsideAngular(() => (this.pick = this.single(this.pick, p, 'sw-pick', 'map-pin', true))); });
     effect(() => { const v = this.showVenues(); this.venues.forEach((m) => (m.wrap.style.display = v ? '' : 'none')); });
     effect(() => { const h = this.showHeat(); this.scene?.setHeatVisible(h); });
@@ -144,6 +161,8 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
 
   flyToZone(zoneId: string) { this.scene?.flyToZone(zoneId); }
   flyTo(lat: number, lng: number, zoom = 17.6) { this.scene?.flyTo(lat, lng, zoom); }
+  /** Live navigation: keep the camera behind the walker. */
+  follow(lat: number, lng: number, heading: number | null, ms = 850) { this.scene?.follow(lat, lng, heading, 150, ms); }
   recenter() { this.scene?.recenter(); }
   zoom(f: number) { this.scene?.zoomBy(f); }
   tilt() { this.scene?.toggleTilt(); }
@@ -169,7 +188,9 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
     this.renderZoneLabels();
     this.updateCrowd();
     this.renderPins(this.pins());
-    this.user = this.single(null, this.userLocation(), 'sw-me', null, false);
+    this.renderUser(this.userLocation());
+    this.renderPeople(this.people());
+    this.drawClosures(this.closures());
     this.pick = this.single(null, this.pickedLocation(), 'sw-pick', 'map-pin', true);
     this.scene.setHeatVisible(this.showHeat());
     this.drawRoute(this.route(), true);
@@ -203,18 +224,29 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   private layout() {
     const s = this.scene;
     if (!s) return;
-    const all: Marker[] = [...this.labels, ...this.venues, ...this.pinMarkers];
+    const all: Marker[] = [...this.labels, ...this.venues, ...this.pinMarkers, ...this.personMarkers.values()];
     if (this.user) all.push(this.user);
     if (this.pick) all.push(this.pick);
     // Zoomed out, only stages and medical points keep their markers (less clutter).
     const far = s.distance() > 520;
     const sel = this.selectedZoneId();
     const shown: { m: Marker; x: number; y: number; prio: number }[] = [];
+    let north: number | null = null;
     for (const m of all) {
       const p = s.toScreen(m.lng, m.lat, m.h);
       const hidden = !p.visible || (far && !!m.minor) || m.wrap.style.display === 'none';
       if (hidden) { m.wrap.classList.add('off'); continue; }
       m.wrap.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+      if (m.acc) {
+        // Accuracy ring: project a point `acc` metres north to get its size on screen.
+        const q = s.toScreen(m.lng, m.lat + m.acc / 111_320, m.h);
+        const r = Math.min(160, Math.max(10, Math.hypot(q.x - p.x, q.y - p.y)));
+        m.wrap.style.setProperty('--acc', `${(r * 2).toFixed(0)}px`);
+      }
+      if (m.hd != null) {
+        north ??= this.mapNorth();
+        m.wrap.style.setProperty('--hd', `${(m.hd + north).toFixed(0)}deg`);
+      }
       m.wrap.style.zIndex = String(Math.max(1, 100000 - Math.round(p.depth)));
       shown.push({ m, x: p.x, y: p.y, prio: m.id && m.id === sel ? 95 : m.prio });
     }
@@ -299,6 +331,75 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
     this.queueLayout();
   }
 
+  private renderUser(u: MapUser | null) {
+    if (!this.scene) return;
+    if (!u) { this.user?.wrap.remove(); this.user = null; return; }
+    if (!this.user) {
+      const el = document.createElement('div');
+      el.className = 'sw-me';
+      el.innerHTML = '<span class="acc"></span><span class="cone"></span><span class="dot"></span>';
+      this.user = { ...this.marker(el, u.lng, u.lat, 0, 'center'), prio: Infinity };
+    }
+    this.user.lng = u.lng;
+    this.user.lat = u.lat;
+    this.user.acc = u.accuracy ?? undefined;
+    this.user.hd = u.heading ?? undefined;
+    this.user.el.classList.toggle('heading', u.heading != null);
+    this.user.el.classList.toggle('sim', !!u.simulated);
+    this.queueLayout();
+  }
+
+  /** Where north points on screen (degrees clockwise from up), given the current camera turn. */
+  private mapNorth(): number {
+    const s = this.scene!;
+    const f = this.bundle().festival;
+    const here = s.toScreen(f.centerLng, f.centerLat, 0);
+    const up = s.toScreen(f.centerLng, f.centerLat + 0.0005, 0);
+    return (Math.atan2(up.x - here.x, here.y - up.y) * 180) / Math.PI;
+  }
+
+  private renderPeople(people: MapPerson[]) {
+    if (!this.scene) return;
+    const seen = new Set<string>();
+    for (const p of people) {
+      seen.add(p.id);
+      let m = this.personMarkers.get(p.id);
+      if (!m) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = `sw-friend ${p.kind === 'meetup' ? 'meetup' : ''}`;
+        el.innerHTML = '<span class="acc"></span><span class="hd"></span><span class="bub"></span><span class="nm"></span>';
+        el.addEventListener('click', (e) => { e.stopPropagation(); this.zone.run(() => this.personSelected.emit(p.id)); });
+        m = { ...this.marker(el, p.lng, p.lat, 0, 'center'), prio: Infinity, person: p };
+        this.personMarkers.set(p.id, m);
+      }
+      m.person = p;
+      m.lng = p.lng;
+      m.lat = p.lat;
+      m.acc = p.kind === 'meetup' ? undefined : p.accuracy ?? undefined;
+      const el = m.el;
+      el.style.setProperty('--c', p.color);
+      el.classList.toggle('stale', p.stale);
+      el.classList.toggle('sim', p.simulated);
+      el.classList.toggle('heading', p.heading != null && !p.stale);
+      m.hd = p.heading ?? undefined;
+      (el.querySelector('.bub') as HTMLElement).textContent = p.kind === 'meetup' ? '★' : initials(p.name);
+      (el.querySelector('.nm') as HTMLElement).textContent = p.name;
+      el.setAttribute('aria-label', p.kind === 'meetup' ? `Meeting point: ${p.name}` : `${p.name}${p.simulated ? ' (simulated position)' : ''}`);
+      m.w = undefined;
+    }
+    for (const [id, m] of this.personMarkers) if (!seen.has(id)) { m.wrap.remove(); this.personMarkers.delete(id); }
+    this.queueLayout();
+  }
+
+  private drawClosures(list: ClosureView[]) {
+    if (!this.scene) return;
+    const rings = list.filter((c) => c.zoneId).map((c) => this.bundle().zones.find((z) => z.id === c.zoneId)?.polygon)
+      .filter((r): r is LngLat[] => !!r);
+    const paths = list.filter((c) => c.path?.length).map((c) => c.path as LngLat[]);
+    this.scene.setClosures(paths, rings);
+  }
+
   private single(prev: Marker | null, at: { lat: number; lng: number } | null, cls: string, icon: string | null, bottom: boolean): Marker | null {
     prev?.wrap.remove();
     if (!at || !this.scene) return null;
@@ -310,6 +411,11 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
     this.queueLayout();
     return m;
   }
+}
+
+function initials(name: string): string {
+  const parts = name.replace(/[^\p{L}\s-]/gu, ' ').trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
 
 function svgIcon(name: string, size: number): SVGSVGElement {
