@@ -139,7 +139,7 @@ public class LostFoundService {
         l.setMatchedItemId(f.getId());
         f.setMatchedItemId(l.getId());
         notifications.notify(l.getReporterId(), NotificationKind.SYSTEM, "We may have found your " + Text.truncate(l.getTitle(), 40),
-                "An item matching your report was handed in. Pick it up at the Lost & Found desk (Help Desk at Gate B). Bring an ID.", "lostfound", l.getId());
+                "An item matching your report was handed in. Pick it up at the Lost & Found desk (next to Gate B). Bring an ID.", "lostfound", l.getId());
         notifications.notify(f.getReporterId(), NotificationKind.SYSTEM, "Thank you!",
                 "The owner of the " + Text.truncate(f.getTitle(), 40) + " you found has been notified.", "lostfound", f.getId());
         audit.record(user.id(), "lostfound.match", "lost_found_item", l.getId(), "found=" + f.getId());

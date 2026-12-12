@@ -2,7 +2,8 @@ import type { LngLat, ZoneView } from '../api/models';
 import { Projector, inside } from './geo';
 
 /** The festival's walkway network (see tools/build_map_data.py): nodes are [lng, lat]. */
-export interface WalkGraph { nodes: LngLat[]; edges: [number, number][] }
+/** An edge may carry a third element: a cost weight (lawn shortcuts are 1.25, slower than a paved path). */
+export interface WalkGraph { nodes: LngLat[]; edges: ([number, number] | [number, number, number])[] }
 
 export interface RouteResult {
   /** The path to draw, from the start to the destination, as [lng, lat]. */
@@ -30,7 +31,7 @@ export interface RouteClosure { zoneId: string | null; zoneName: string | null; 
 export interface RouteStep { kind: 'left' | 'right' | 'slight-left' | 'slight-right' | 'sharp-left' | 'sharp-right' | 'straight' | 'arrive'; text: string; meters: number; at: LngLat }
 
 type XY = [number, number];
-interface Edge { a: number; b: number; len: number; zone: string | null }
+interface Edge { a: number; b: number; len: number; w: number; zone: string | null }
 
 const WALK_MPS = 1.25;            // relaxed festival walking pace
 const OFF_PATH_FACTOR = 1.25;      // walking across grass or a crowd to reach the path
@@ -55,9 +56,9 @@ export class WalkRouter {
     // Small zones first, so a path through a gate inside the parking counts as the gate.
     this.zoneRings = zones.map((z) => ({ id: z.id, name: z.name, ring: z.polygon.map(([lng, lat]) => this.proj.en(lng, lat)) }))
       .sort((p, q) => z2(p.ring) - z2(q.ring));
-    this.edges = graph.edges.map(([a, b]) => {
+    this.edges = graph.edges.map(([a, b, w]) => {
       const [pa, pb] = [this.xy[a], this.xy[b]];
-      return { a, b, len: Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), zone: this.zoneAt([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]) };
+      return { a, b, len: Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), w: w ?? 1, zone: this.zoneAt([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2]) };
     });
     this.adj = this.xy.map(() => []);
     this.edges.forEach((e, i) => { this.adj[e.a].push(i); this.adj[e.b].push(i); });
@@ -132,7 +133,7 @@ export class WalkRouter {
     const n = this.xy.length;
     const S = n, T = n + 1;                       // virtual nodes on the snapped edges
     const pos: XY[] = [...this.xy, s.at, t.at];
-    const cost = (e: Edge) => e.len * this.factor(e.zone, density, avoid);
+    const cost = (e: Edge) => e.len * e.w * this.factor(e.zone, density, avoid);
     // Extra adjacency for the virtual nodes: [neighbour, cost, len].
     const extra = new Map<number, [number, number, number][]>();
     const link = (u: number, v: number, c: number, l: number) => {
@@ -142,14 +143,14 @@ export class WalkRouter {
     };
     for (const [snap, id] of [[s, S], [t, T]] as const) {
       const e = this.edges[snap.edge];
-      const f = this.factor(e.zone, density, avoid);
+      const f = e.w * this.factor(e.zone, density, avoid);
       link(id, e.a, snap.t * e.len * f, snap.t * e.len);
       link(id, e.b, (1 - snap.t) * e.len * f, (1 - snap.t) * e.len);
     }
     if (s.edge === t.edge) {
       const e = this.edges[s.edge];
       const l = Math.abs(s.t - t.t) * e.len;
-      link(S, T, l * this.factor(e.zone, density, avoid), l);
+      link(S, T, l * e.w * this.factor(e.zone, density, avoid), l);
     }
 
     const dist = new Float64Array(n + 2).fill(Infinity);

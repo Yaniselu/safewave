@@ -39,6 +39,7 @@ server:
   # ES modules (.mjs) must be served with a JavaScript MIME type.
   mime-mappings:
     mjs: text/javascript
+    geojson: application/geo+json
   error:
     include-stacktrace: never
     include-message: never

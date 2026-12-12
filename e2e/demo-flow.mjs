@@ -57,7 +57,7 @@ const expect = (cond, m) => { if (!cond) throw new Error('Expectation failed: ' 
   const aiText = await ctl.locator('.ai-box').first().innerText(); step('AI triage: ' + aiText.replace(/\n/g, ' | ').slice(0, 200));
   const opt = await ctl.locator('.detail select option:not([value=""]):not([disabled])').first().getAttribute('value');
   await ctl.selectOption('.detail select', opt); await ctl.click('.detail button.primary:has-text("Assign")'); await ctl.waitForTimeout(2000); step('staff assigned');
-  await ctl.fill('input[aria-label="Public update"]', 'Stewards are opening the side corridor. Please move towards the Arena Stage for more space.');
+  await ctl.fill('input[aria-label="Public update"]', 'Stewards are opening the side corridor. Please move towards the Central Stage for more space.');
   await ctl.click('.detail button:has-text("Send")'); await ctl.waitForTimeout(2500); step('public update sent');
   await ctl.screenshot({ path: S + '3-control-detail.png' });
 

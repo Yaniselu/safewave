@@ -112,8 +112,19 @@ public class DemoSeeder {
     @Order(0)
     public void seed() {
         if (!props.enabled()) return;
+        boolean[] relaid = {false};
+        UUID[] festivalId = {null};
         tx.executeWithoutResult(s -> {
             Festival f = festivals.findBySlug(FESTIVAL_SLUG).orElseGet(this::createFestival);
+            festivalId[0] = f.getId();
+            // A new site plan (zones and venues) in the demo file is applied to an existing festival too.
+            JsonNode layout = readLayout();
+            String version = layoutVersion(layout);
+            if (!version.equals(f.getLayoutVersion())) {
+                applyLayout(f, layout);
+                f.setLayoutVersion(version);
+                relaid[0] = f.getCreatedAt().isBefore(Instant.now().minus(1, ChronoUnit.MINUTES));
+            }
             f.setStatus(FestivalStatus.LIVE);
             // Keep the demo festival "live" whenever the server starts.
             if (f.getEndsAt().isBefore(Instant.now().plus(1, ChronoUnit.DAYS))) {
@@ -129,6 +140,87 @@ public class DemoSeeder {
             if (friends == null || friends == 0) extras.seedSquad(f, cast.participant());
         });
         zoneDirectory.evict();
+        // The scripted demo history refers to places on the plan: rebuild it on the new layout.
+        if (relaid[0]) {
+            log.info("Site layout changed: rebuilding the demo state on the new plan");
+            reset(festivalId[0]);
+        }
+    }
+
+    private JsonNode readLayout() {
+        try (InputStream in = new ClassPathResource("demo/festival-costinesti.json").getInputStream()) {
+            return json.readTree(in);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Cannot read demo festival data", e);
+        }
+    }
+
+    private String layoutVersion(JsonNode root) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest((root.get("zones").toString() + root.get("venues").toString()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Puts the festival's zones and venues on the plan in the demo file. Zones are matched by code and
+     * updated in place (reports keep their zone); zones no longer on the plan are removed (references
+     * are cleared by the schema). Venues are replaced; the line-up is rebuilt for the new stages.
+     */
+    private void applyLayout(Festival f, JsonNode root) {
+        JsonNode fj = root.get("festival");
+        f.setCenterLat(fj.get("centerLat").asDouble());
+        f.setCenterLng(fj.get("centerLng").asDouble());
+        f.setDefaultZoom(fj.get("defaultZoom").asDouble());
+        f.setBearing(fj.get("bearing").asDouble());
+        f.setEmergencyInfo(fj.get("emergencyInfo").asString());
+        Map<String, UUID> zoneIds = new HashMap<>();
+        Set<String> codes = new HashSet<>();
+        for (JsonNode zj : root.get("zones")) {
+            String code = zj.get("code").asString();
+            codes.add(code);
+            Zone z = zones.findByFestivalIdAndCode(f.getId(), code).orElseGet(() -> {
+                Zone n = new Zone();
+                n.setFestivalId(f.getId());
+                n.setCode(code);
+                return n;
+            });
+            z.setName(zj.get("name").asString());
+            z.setKind(ZoneKind.valueOf(zj.get("kind").asString()));
+            z.setDescription(zj.get("description").asString());
+            z.setCapacity(zj.get("capacity").asInt());
+            z.setPolygon(json.writeValueAsString(zj.get("polygon")));
+            z.setCenterLat(zj.get("centerLat").asDouble());
+            z.setCenterLng(zj.get("centerLng").asDouble());
+            z.setSortOrder(zj.get("sortOrder").asInt());
+            zones.save(z);
+            zoneIds.put(code, z.getId());
+        }
+        zones.flush();
+        for (Zone z : zones.findByFestivalIdOrderBySortOrder(f.getId())) {
+            if (!codes.contains(z.getCode())) zones.delete(z);
+        }
+        venues.deleteAll(venues.findByFestivalId(f.getId()));
+        venues.flush();
+        for (JsonNode vj : root.get("venues")) {
+            Venue v = new Venue();
+            v.setFestivalId(f.getId());
+            v.setZoneId(vj.hasNonNull("zone") ? zoneIds.get(vj.get("zone").asString()) : null);
+            v.setKind(VenueKind.valueOf(vj.get("kind").asString()));
+            v.setName(vj.get("name").asString());
+            v.setDescription(vj.hasNonNull("description") ? vj.get("description").asString() : null);
+            v.setLat(vj.get("lat").asDouble());
+            v.setLng(vj.get("lng").asDouble());
+            v.setFootprint(vj.hasNonNull("footprint") ? json.writeValueAsString(vj.get("footprint")) : null);
+            v.setHeightM(vj.hasNonNull("heightM") ? vj.get("heightM").asInt() : 0);
+            v.setOpenHours(vj.hasNonNull("openHours") ? vj.get("openHours").asString() : null);
+            venues.save(v);
+        }
+        venues.flush();
+        log.info("Applied site layout to '{}': {} zones, {} venues", f.getName(), zoneIds.size(), root.get("venues").size());
     }
 
     /** Wipes festival activity and rebuilds the scripted demo state. */
@@ -193,37 +285,9 @@ public class DemoSeeder {
             f.setEndsAt(Instant.now().plus(3, ChronoUnit.DAYS));
             festivals.save(f);
 
-            Map<String, UUID> zoneIds = new HashMap<>();
-            for (JsonNode zj : root.get("zones")) {
-                Zone z = new Zone();
-                z.setFestivalId(f.getId());
-                z.setCode(zj.get("code").asString());
-                z.setName(zj.get("name").asString());
-                z.setKind(ZoneKind.valueOf(zj.get("kind").asString()));
-                z.setDescription(zj.get("description").asString());
-                z.setCapacity(zj.get("capacity").asInt());
-                z.setPolygon(json.writeValueAsString(zj.get("polygon")));
-                z.setCenterLat(zj.get("centerLat").asDouble());
-                z.setCenterLng(zj.get("centerLng").asDouble());
-                z.setSortOrder(zj.get("sortOrder").asInt());
-                zones.save(z);
-                zoneIds.put(z.getCode(), z.getId());
-            }
-            for (JsonNode vj : root.get("venues")) {
-                Venue v = new Venue();
-                v.setFestivalId(f.getId());
-                v.setZoneId(vj.hasNonNull("zone") ? zoneIds.get(vj.get("zone").asString()) : null);
-                v.setKind(VenueKind.valueOf(vj.get("kind").asString()));
-                v.setName(vj.get("name").asString());
-                v.setDescription(vj.hasNonNull("description") ? vj.get("description").asString() : null);
-                v.setLat(vj.get("lat").asDouble());
-                v.setLng(vj.get("lng").asDouble());
-                v.setFootprint(vj.hasNonNull("footprint") ? json.writeValueAsString(vj.get("footprint")) : null);
-                v.setHeightM(vj.hasNonNull("heightM") ? vj.get("heightM").asInt() : 0);
-                v.setOpenHours(vj.hasNonNull("openHours") ? vj.get("openHours").asString() : null);
-                venues.save(v);
-            }
-            log.info("Seeded demo festival '{}' with {} zones", f.getName(), zoneIds.size());
+            applyLayout(f, root);
+            f.setLayoutVersion(layoutVersion(root));
+            log.info("Seeded demo festival '{}'", f.getName());
             return f;
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Cannot read demo festival data", e);
@@ -334,13 +398,13 @@ public class DemoSeeder {
             new Script(301, "BEACH_CLUB", ReportCategory.LOST_ITEM, "Lost my black wallet near the beach bar", ReportStatus.RESOLVED, "cristina", 50),
             new Script(287, "MAIN_STAGE", ReportCategory.MEDICAL, "Girl feeling dizzy from the heat near the front barrier", ReportStatus.RESOLVED, "mihai", 12),
             new Script(270, "CHILL_ZONE", ReportCategory.INFRASTRUCTURE, "Broken light by the hammocks in the Chill Garden, path is dark", ReportStatus.RESOLVED, "vlad", 40),
-            new Script(256, "ARENA_STAGE", ReportCategory.CROWDED_AREA, "Very packed at the Arena entrance, people pushing", ReportStatus.RESOLVED, "andrei", 18),
-            new Script(249, "ARENA_STAGE", ReportCategory.CROWDED_AREA, "Crowd squeezing at the left side of Arena Stage", ReportStatus.RESOLVED, "andrei", 11),
+            new Script(256, "ARENA_STAGE", ReportCategory.CROWDED_AREA, "Very packed at the Beer Garden entrance, people pushing", ReportStatus.RESOLVED, "andrei", 18),
+            new Script(249, "ARENA_STAGE", ReportCategory.CROWDED_AREA, "Crowd squeezing at the left side of the Beer Garden Stage", ReportStatus.RESOLVED, "andrei", 11),
             new Script(232, "FOOD_CORNER", ReportCategory.INFRASTRUCTURE, "Water refill point next to Pizza Street is leaking", ReportStatus.RESOLVED, "vlad", 25),
             new Script(215, "NORTH_GATE", ReportCategory.OTHER, "Someone is selling fake wristbands at the bus station near Gate B", ReportStatus.RESOLVED, "bianca", 30),
             new Script(204, "MAIN_STAGE", ReportCategory.LOST_ITEM, "Am pierdut telefonul, iPhone negru cu husa transparenta, langa scena", ReportStatus.RESOLVED, "cristina", 65),
             new Script(190, "CAMPING", ReportCategory.OTHER, "Loud generator running next to the tents all night", ReportStatus.DISMISSED, null, 20),
-            new Script(178, "SERVICES", ReportCategory.LONG_QUEUE, "Long wait at the lockers next to the Field Hospital", ReportStatus.RESOLVED, "vlad", 33),
+            new Script(178, "SERVICES", ReportCategory.LONG_QUEUE, "Long wait at the Field Hospital desk, only one nurse doing check-in", ReportStatus.RESOLVED, "vlad", 33),
             new Script(166, "MAIN_STAGE", ReportCategory.CROWDED_AREA, "Front left section is packed, hard to get out", ReportStatus.RESOLVED, "ioana", 16),
             new Script(158, "BEACH_CLUB", ReportCategory.MEDICAL, "Guy cut his foot on glass at the beach", ReportStatus.RESOLVED, "radu", 14),
             new Script(140, "FOOD_CORNER", ReportCategory.CROWDED_AREA, "Food Corner is full, no room to walk between the stalls", ReportStatus.RESOLVED, "ioana", 20),
@@ -413,7 +477,7 @@ public class DemoSeeder {
 
         alert(f, null, "Gates are open. Welcome!", "Gate A (town & beach) and Gate B (parking & camping) are open. Have your wristband ready and keep your ticket QR at hand.", AlertPriority.INFO, now.minus(360, ChronoUnit.MINUTES), 120, AlertSource.MANUAL, cast);
         alert(f, byCode.get("FOOD_CORNER"), "Free water refill", "Free water refill points are open at the Food Corner and next to every stage. Stay hydrated!", AlertPriority.INFO, now.minus(180, ChronoUnit.MINUTES), 120, AlertSource.MANUAL, cast);
-        alert(f, null, "Heat advisory", "It's hot today. Drink water regularly, use sunscreen and take breaks in the shade at the Chill Garden. The Field Hospital next to Gate B is open 24/7.", AlertPriority.WARNING, now.minus(40, ChronoUnit.MINUTES), 240, AlertSource.MANUAL, cast);
+        alert(f, null, "Heat advisory", "It's hot today. Drink water regularly, use sunscreen and take breaks in the shade at the Chill Garden. The Field Hospital by the west fence, next to the roller rink, is open 24/7.", AlertPriority.WARNING, now.minus(40, ChronoUnit.MINUTES), 240, AlertSource.MANUAL, cast);
 
         AiInsight past = new AiInsight();
         past.setFestivalId(f.getId());

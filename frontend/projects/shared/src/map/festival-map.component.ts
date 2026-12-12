@@ -19,6 +19,12 @@ export interface MapUser { lat: number; lng: number; heading?: number | null; ac
 const BASEMAP_URL = 'assets/maps/costinesti-basemap.geojson';
 let basemap: Promise<Basemap> | null = null;
 const loadBasemap = () => (basemap ??= fetch(new URL(BASEMAP_URL, document.baseURI)).then((r) => r.json()).catch(() => { basemap = null; return { features: [] }; }));
+const SITE_URL = 'assets/maps/costinesti-site.geojson';
+let site: Promise<{ features: unknown[] }> | null = null;
+/** The detailed site plan (loaded once, shared by every map on the page). */
+export const loadSite = () => (site ??= fetch(new URL(SITE_URL, document.baseURI))
+  .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+  .catch(() => { site = null; return { features: [] }; }));
 
 interface Marker {
   wrap: HTMLDivElement; el: HTMLElement; lng: number; lat: number; h: number; minor?: boolean;
@@ -195,6 +201,7 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
     this.scene.setHeatVisible(this.showHeat());
     this.drawRoute(this.route(), true);
     loadBasemap().then((b) => this.scene?.setBasemap(b));
+    loadSite().then((x) => this.scene?.setSite(x));
   }
 
   private updateCrowd() {

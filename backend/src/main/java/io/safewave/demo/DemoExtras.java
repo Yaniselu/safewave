@@ -45,7 +45,7 @@ public class DemoExtras {
     private static final List<StagePlan> PLANS = List.of(
             new StagePlan("Main Stage", 70, 25, "Pop / Rock", List.of("Golden Dunes", "The Saltwater Kids", "Velvet Harbor", "Luna Vega & The Waves",
                     "Sunset Atlas", "Electric Pelicans", "Neon Tide", "Black Sea Orchestra")),
-            new StagePlan("Arena Stage", 60, 15, "Electronic", List.of("Tidal Pulse", "Kora Nox", "DJ Coral", "Hexa Bloom", "Night Ferry",
+            new StagePlan("Beer Garden Stage", 60, 15, "Live & party", List.of("Tidal Pulse", "Kora Nox", "DJ Coral", "Hexa Bloom", "Night Ferry",
                     "Static Lagoon", "Mira Sol b2b Deep Current", "Aurora Drift", "Low Tide Club")),
             new StagePlan("Central Stage", 50, 20, "Indie", List.of("Paper Lanterns", "Seaglass", "Blue Kite", "The Late Bloomers", "Cobalt Youth",
                     "Lighthouse Club", "Saltpaper", "Ana & The Fireflies")),

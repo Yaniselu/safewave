@@ -48,6 +48,8 @@ public class Festival {
     private String evacuationMessage;
     @Column(name = "evacuation_started_at")
     private Instant evacuationStartedAt;
+    /** Hash of the demo site layout (zones and venues) last applied to this festival. */
+    private String layoutVersion;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 }

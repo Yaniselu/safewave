@@ -32,8 +32,8 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 ## Features
 
 **Participant (mobile, Angular + Ionic)**
-- **1:1 festival map in MapLibre GL**: the real Costinești streets, buildings (3D extrusions), beach and sea from bundled OpenStreetMap data, so it works fully offline with no tile server. Zones are coloured live green → yellow → red with a density heatmap, stages are lit in 3D, and routes are drawn with an animated line. Pinch, rotate and tilt like any map app; respects reduced motion.
-- **Walking navigation on a 1:1 map**: "Where to?" search or one tap on Food / Toilets / Water / Medical. The app finds the shortest route on the festival's real walkway network (Dijkstra on the device) and goes around packed zones when the detour is short, showing minutes, metres and what it avoided. The layout is georeferenced to the real Costinești park (OpenStreetMap) following the public Nibiru / Beach, Please! site plans.
+- **1:1 festival map in MapLibre GL**: the festival grounds are rebuilt from the official Nibiru 2026 site plan and its georeferenced 3D map: every stage (deck, LED wall, truss, roof), kiosk with its awning, bar, ride (ferris wheel, drop tower, pendulum), sports court, planet sculpture, dome, ~350 trees, the camping with its tents, the parking with cars and buses, the fences, barriers and 135 street lamps. Around it are the real Costinești streets, buildings, beach and sea from bundled OpenStreetMap data, so it works fully offline with no tile server. Vendor and stage names are generic ("Bar 07", "Pizza 2"). Zones are coloured live green → yellow → red with a density heatmap, stages are lit in 3D, and routes are drawn with an animated line. Pinch, rotate and tilt like any map app; respects reduced motion.
+- **Walking navigation on a 1:1 map**: "Where to?" search or one tap on Food / Toilets / Water / Medical. The app finds the shortest route on the festival's real walkway network (Dijkstra on the device) and goes around packed zones when the detour is short, showing minutes, metres and what it avoided. The walkway network (~1,170 nodes) is traced from the paved paths of the official Nibiru 2026 plan, with access corridors to the camping and the beach and short cuts across open ground (weighted slower than paths).
 - **Velo AI**, the festival assistant: ask in Romanian or English ("vreau la food court", "where is it less crowded?"). It answers from live festival data (zones, places, crowd estimates, alerts) and offers one-tap actions: draw the route, open Help, Report or Lost & found. It runs on **Google Gemini** on the server when `GEMINI_API_KEY` is set, otherwise on transparent rule-based answers. Possible emergencies always get **"Call 112 now"** first, whatever the model says.
 - Report an issue: category, zone (pin on the map or GPS), description, photo. The photo is re-encoded on the server and its EXIF/GPS data is stripped.
 - Help request in 3 steps: **choose who to call** (medics, security, festival staff, info team), say what's happening with a short description and quick phrases, share location. The chosen team is notified directly. **Not a replacement for 112.**
@@ -188,7 +188,7 @@ frontend/                Angular 22 workspace
   projects/mobile        SAFEWAVE Mobile (Ionic)
   projects/control       SAFEWAVE Control
 e2e/                     Playwright demo flow + API/authz checks
-tools/                   map data builder
+tools/                   map data builders (build_site.py: festival grounds, venues, zones, walkways)
 docs/                    architecture, decisions, jury Q&A, pitch, screenshots
 Dockerfile, docker-compose.yml, .env.example
 ```

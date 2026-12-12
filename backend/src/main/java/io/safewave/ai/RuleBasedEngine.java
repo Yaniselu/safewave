@@ -121,7 +121,7 @@ public class RuleBasedEngine implements AiEngine {
                     "Inform participants about the faster alternative");
             case MEDICAL -> List.of("Confirm a medical team is assigned", "Keep an access lane clear for responders");
             case INFRASTRUCTURE -> List.of("Assign the operations team to inspect the issue", "Mark the area if it is unsafe");
-            case LOST_ITEM -> List.of("Point participants to the Lost & Found desk at the Help Desk by Gate B");
+            case LOST_ITEM -> List.of("Point participants to the Lost & Found desk next to Gate B");
             case OTHER -> List.of("Review the reports and decide whether follow-up is needed");
         });
         List<String> basedOn = new ArrayList<>();

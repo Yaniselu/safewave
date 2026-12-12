@@ -69,10 +69,10 @@ Nu, și o spunem clar în aplicație. Cererea de ajutor merge la echipele festiv
 Organizatorii: licență per festival (după numărul de participanți) pentru SAFEWAVE Control. Aplicația participantului e gratuită și se poate integra în aplicația existentă a festivalului (white-label). Valoarea pentru ei: incidente prinse mai devreme, timp de răspuns mai mic, dovezi pentru autorizări și asigurări (timeline + audit), o experiență mai bună pentru participanți.
 
 **Cât de precisă e harta? Cum merge navigația?**
-Harta e 1:1 pe parcul real din Costinești (OpenStreetMap): planul public Nibiru / Beach, Please! l-am georeferențiat (rotație −21,5°, 0,5 m pe pixel) și am trasat aleile festivalului ca graf. Telefonul calculează local drumul cel mai scurt (Dijkstra). Cu „Avoid crowds”, ocolește zonele pline dacă ocolul e scurt și spune exact ce a ocolit și câți metri adaugă. Ruta se recalculează la fiecare actualizare de aglomerare (5 secunde).
+Harta e 1:1: incinta e reconstruită din planul oficial Nibiru 2026 și din harta lui 3D publică, care e georeferențiată. Fiecare scenă, chioșc, bar, carusel, teren de sport, sculptură, copac, cort din camping și mașină din parcare stă la poziția și înălțimea reale. În jur sunt străzile și clădirile reale din Costinești (OpenStreetMap). Aleile sunt un graf de ~1.170 de noduri, trasat din suprafețele pavate ale planului, cu coridoare spre camping și plajă și scurtături peste spațiul deschis. Telefonul calculează local drumul cel mai scurt (Dijkstra). Cu „Avoid crowds”, ocolește zonele pline dacă ocolul e scurt și spune exact ce a ocolit și câți metri adaugă. Ruta se recalculează la fiecare actualizare de aglomerare (5 secunde).
 
 **De ce nu folosiți direct imaginea hărții Nibiru?**
-E o lucrare protejată, cu logo-uri și sponsori. O folosim doar ca referință de poziții. Desenul e al nostru, pe geometrie reală OSM, cu nume generice.
+E o lucrare protejată, cu logo-uri și sponsori. Folosim doar geometria (poziții, contururi, înălțimi). Desenul 3D e al nostru, iar numele vendorilor și ale scenelor sunt generice („Bar 07”, „Pizza 2”). Cu acordul organizatorului se pot pune numele reale.
 
 **Cum funcționează prietenii pe hartă? Nu e o problemă de intimitate?**
 Îți adaugi prietenii cu un cod. Locația se trimite doar cât timp ai pornit partajarea (1 h, 3 h sau până la 6 dimineața), doar prietenilor acceptați, și o poți opri oricând cu „ghost mode”. Pe hartă se vede cercul de precizie GPS și direcția în care merge fiecare. Organizatorii nu văd aceste poziții.

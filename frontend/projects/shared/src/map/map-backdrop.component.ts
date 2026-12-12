@@ -1,5 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, inject, input, viewChild } from '@angular/core';
 import type { MapBundle } from '../api/models';
+import { loadSite } from './festival-map.component';
 import { FestivalScene } from './real-map-scene';
 
 /**
@@ -35,6 +36,7 @@ export class MapBackdropComponent implements AfterViewInit, OnDestroy {
         });
         this.scene.orbit();
         fetch(new URL('assets/maps/costinesti-basemap.geojson', document.baseURI)).then((r) => r.json()).then((b) => this.scene?.setBasemap(b)).catch(() => undefined);
+        loadSite().then((x) => this.scene?.setSite(x));
       } catch {
         // No WebGL: the plain background colour stays.
       }

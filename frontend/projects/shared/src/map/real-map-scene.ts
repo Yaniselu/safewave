@@ -62,7 +62,7 @@ export class FestivalScene {
     const f = bundle.festival;
     this.proj = new Projector(f.centerLat, f.centerLng);
     // Frame the festival core; parking, camping and the beach sit around it.
-    const core = bundle.zones.filter((z) => !['PARKING', 'CAMPING', 'BEACH'].includes(z.kind));
+    const core = bundle.zones.filter((z) => !['PARKING', 'CAMPING', 'BEACH_CLUB'].includes(z.code) && !['CAMPING', 'BEACH'].includes(z.kind));
     const pts = (core.length ? core : bundle.zones).flatMap((z) => z.polygon);
     const lngs = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
     this.bounds = pts.length
@@ -129,6 +129,14 @@ export class FestivalScene {
       const sea = features.filter((x) => x.properties.kind === 'sea');
       (this.map.getSource('base') as GeoJSONSource).setData({ type: 'FeatureCollection', features: [...features, ...this.seaBeyond(sea)] } as FC);
     });
+  }
+
+  /**
+   * The detailed festival site (Nibiru 2026 plan, 1:1): ground surfaces, paths, courts and parking
+   * markings in 2D; stages, stalls, rides, planets, trees, tents, cars and the fence in 3D; lamp glows.
+   */
+  setSite(site: { features: unknown[] }) {
+    this.whenReady(() => (this.map.getSource('site') as GeoJSONSource).setData(site as FC));
   }
 
   /** Live crowd: zone colours, the heat layer and the pulse on flagged zones. */
@@ -338,6 +346,7 @@ export class FestivalScene {
         heat: { type: 'geojson', data: EMPTY },
         route: { type: 'geojson', data: EMPTY, lineMetrics: true },
         closures: { type: 'geojson', data: EMPTY },
+        site: { type: 'geojson', data: EMPTY, buffer: 64, tolerance: 0.2 },
       },
       light: { anchor: 'viewport', color: '#fff4e6', intensity: 0.45, position: [1.3, 200, 40] },
       layers: [
@@ -348,6 +357,17 @@ export class FestivalScene {
         { id: 'plaza', type: 'fill', source: 'base', filter: kind('plaza'), paint: { 'fill-color': C.plaza } },
         { id: 'sea', type: 'fill', source: 'base', filter: kind('sea'), paint: { 'fill-color': C.sea } },
         { id: 'coast', type: 'line', source: 'base', filter: kind('sea'), paint: { 'line-color': C.coast, 'line-width': 1.4, 'line-blur': 1.5, 'line-opacity': 0.8 } },
+        // The detailed site plan: ground, surfaces, line markings and lamp glows.
+        { id: 'site-ground', type: 'fill', source: 'site', filter: kind('site'), paint: { 'fill-color': '#24232a' } },
+        { id: 'site-surf', type: 'fill', source: 'site', filter: ['==', ['get', 'k'], 's'] as unknown as maplibregl.FilterSpecification,
+          paint: { 'fill-color': ['coalesce', ['get', 'c'], ['match', ['get', 't'],
+            'grass', '#1d3a27', 'path', '#4b4335', 'plaza', '#564b39', 'terrace', '#463f35', 'concrete', '#30333a', 'sand', '#4f4533',
+            'rail', '#2a2b30', 'arena', '#2c2939', 'camp', '#1b3323', 'lot', '#26292f', '#3a3a40']] } as never },
+        { id: 'site-mark', type: 'line', source: 'site', filter: ['==', ['get', 'k'], 'l'] as unknown as maplibregl.FilterSpecification, minzoom: 16,
+          paint: { 'line-color': '#d8dce6', 'line-opacity': 0.45, 'line-width': ['interpolate', ['linear'], ['zoom'], 16, 0.4, 19, 1.4] } as never },
+        { id: 'site-lamp', type: 'circle', source: 'site', filter: kind('lamp'), minzoom: 15,
+          paint: { 'circle-color': '#ffcf7a', 'circle-blur': 1, 'circle-opacity': 0.32, 'circle-pitch-alignment': 'map',
+            'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 15, 2, 18, 14, 20, 52] } as never },
         // The festival grounds, outlined.
         { id: 'site-line', type: 'line', source: 'base', filter: kind('site'),
           paint: { 'line-color': '#d6f33c', 'line-width': 1.6, 'line-opacity': 0.45, 'line-dasharray': [3, 2] } },
@@ -389,6 +409,9 @@ export class FestivalScene {
         { id: 'buildings', type: 'fill-extrusion', source: 'base', filter: kind('building'), minzoom: 14,
           paint: { 'fill-extrusion-color': C.building, 'fill-extrusion-height': ['*', ['coalesce', ['get', 'h'], 7], 1.0],
             'fill-extrusion-opacity': 0.92, 'fill-extrusion-vertical-gradient': true } },
+        { id: 'site-3d', type: 'fill-extrusion', source: 'site', filter: ['==', ['get', 'k'], 'x'] as unknown as maplibregl.FilterSpecification, minzoom: 14.5,
+          paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'b'],
+            'fill-extrusion-opacity': 0.97, 'fill-extrusion-vertical-gradient': true } as never },
         { id: 'venues', type: 'fill-extrusion', source: 'venues',
           paint: { 'fill-extrusion-color': ['case', ['==', ['get', 'kind'], 'STAGE'], C.stage, C.venue], 'fill-extrusion-height': ['get', 'h'],
             'fill-extrusion-opacity': 0.95, 'fill-extrusion-vertical-gradient': true } },

@@ -19,7 +19,7 @@ class VeloSafetyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Take me to the Food Corner", "unde e toaleta?", "Which stage is least crowded?", "is the restaurant open", "Vreau la Arena Stage"})
+    @ValueSource(strings = {"Take me to the Food Corner", "unde e toaleta?", "Which stage is least crowded?", "is the restaurant open", "Vreau la Beer Garden Stage"})
     void everydayQuestionsAreNotEmergencies(String text) {
         assertThat(emergency(text)).isFalse();
     }
