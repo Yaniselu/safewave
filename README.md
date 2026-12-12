@@ -104,6 +104,10 @@ Staff accounts (Mihai) also get the *Tasks* tab in the mobile app. Demo ticket c
 
 Turn them off for a real event with `SAFEWAVE_DEMO=false`. The admin password is random and printed once in the logs, unless you set `SAFEWAVE_ADMIN_PASSWORD`.
 
+### iOS Simulator (Xcode)
+
+The iOS shell is in `frontend/ios` (Capacitor). With the server running on your Mac: `cd frontend && npm ci && npm run ios`, then Run in Xcode. Step by step: [docs/IOS.md](docs/IOS.md).
+
 ### Environment variables (all server-side)
 
 | Variable | Default | Purpose |

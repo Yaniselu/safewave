@@ -10,7 +10,9 @@
     "start:mobile": "ng serve mobile",
     "start:control": "ng serve control",
     "build:all": "ng build mobile && ng build control",
-    "build:spring": "npm run build:all && node scripts/copy-to-spring.mjs"
+    "build:spring": "npm run build:all && node scripts/copy-to-spring.mjs",
+    "ios": "ng build mobile && cap sync ios && cap open ios",
+    "ios:sync": "ng build mobile && cap sync ios"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -21,6 +23,8 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
@@ -36,6 +40,7 @@
     "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.0",
+    "@capacitor/cli": "^8.7.1",
     "@types/three": "^0.181.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2"

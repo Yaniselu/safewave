@@ -9,3 +9,4 @@ backend/src/main/resources/static
 *.pem
 *.key
 docs/screenshots
+frontend/ios
