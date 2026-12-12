@@ -60,13 +60,13 @@ const EXAMPLES = [
   styles: [`
     .page.narrow { max-width: 860px; }
     .convo { display: flex; flex-direction: column; gap: 12px; min-height: 300px; padding-bottom: 100px; }
-    .q { display: flex; justify-content: flex-end; } .q span { background: var(--sw-surface-3); border: 1px solid var(--sw-line-strong); padding: 10px 14px; border-radius: 14px 14px 4px 14px; max-width: 75%; font-size: 14px; }
+    .q { display: flex; justify-content: flex-end; } .q span { background: var(--sw-surface-3); border: 1px solid var(--sw-line-strong); padding: 10px 14px; border-radius: 18px 14px 4px 14px; max-width: 75%; font-size: 14px; }
     .a { max-width: 88%; } .ans { font-size: 14.5px; line-height: 1.55; margin-top: 8px; white-space: pre-line; }
     .lbl { display: block; font: 600 10.5px var(--sw-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sw-text-3); margin: 12px 0 4px; }
     ul { margin: 0; padding-left: 18px; font-size: 13.5px; display: flex; flex-direction: column; gap: 3px; }
     details { margin-top: 10px; font-size: 12.5px; color: var(--sw-text-2); } summary { cursor: pointer; color: var(--sw-text-3); }
     .based { margin-top: 6px; font-size: 12.5px; color: var(--sw-text-2); }
-    .err { color: #ff98aa; font-size: 13.5px; padding: 10px 14px; border: 1px solid rgba(255,77,109,.3); border-radius: 12px; }
+    .err { color: #ff98aa; font-size: 13.5px; padding: 10px 14px; border: 1px solid rgba(255,77,109,.3); border-radius: 16px; }
     .thinking { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--sw-text-2); }
     .dots { display: inline-flex; gap: 4px; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: #cdbdff; animation: b 1s infinite; } .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
     @keyframes b { 0%, 100% { opacity: .3; transform: none; } 50% { opacity: 1; transform: translateY(-3px); } }
@@ -75,7 +75,7 @@ const EXAMPLES = [
     .ex { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
     .ex .chip { cursor: pointer; border: 1px solid var(--sw-line-strong); background: var(--sw-bg-2); color: var(--sw-text); font: inherit; font-size: 13px; padding: 6px 12px; height: auto; }
     .ex .chip:hover { border-color: rgba(167,139,250,.5); }
-    .composer { position: sticky; bottom: 20px; display: flex; gap: 8px; padding: 8px; border-radius: 16px; }
+    .composer { position: sticky; bottom: 20px; display: flex; gap: 8px; padding: 8px; border-radius: 20px; }
     .composer input { flex: 1; height: 42px; border: 0; background: transparent; font-size: 14.5px; } .composer input:focus { box-shadow: none; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

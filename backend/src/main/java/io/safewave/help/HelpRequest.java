@@ -1,5 +1,7 @@
 package io.safewave.help;
 
+import io.safewave.team.TeamKind;
+
 import io.safewave.common.Priority;
 import io.safewave.team.Team;
 import io.safewave.team.TeamMember;
@@ -26,6 +28,10 @@ public class HelpRequest {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private HelpKind kind;
+    /** Who the participant asked for. Never COMMAND. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "requested_team")
+    private TeamKind requestedTeam;
     private String description;
     @Column(name = "location_consent", nullable = false)
     private boolean locationConsent;
@@ -56,4 +62,14 @@ public class HelpRequest {
 
     @PreUpdate
     void touch() { updatedAt = Instant.now(); }
+
+    /** The team a kind of request usually needs, when the participant did not choose. */
+    public static TeamKind defaultTeam(HelpKind kind) {
+        return switch (kind) {
+            case UNWELL, INJURY -> TeamKind.MEDICAL;
+            case UNSAFE, LOST_PERSON -> TeamKind.SECURITY;
+            case ACCESSIBILITY -> TeamKind.OPERATIONS;
+            case OTHER -> TeamKind.INFO;
+        };
+    }
 }

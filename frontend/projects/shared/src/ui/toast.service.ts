@@ -33,9 +33,9 @@ export class ToastService {
   styles: [`
     :host { position: fixed; z-index: 10000; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 12px);
       display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 24px)); pointer-events: none; }
-    .toast { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px;
-      background: rgba(12, 19, 34, 0.94); border: 1px solid var(--sw-line-strong); box-shadow: 0 18px 40px -16px #000;
-      backdrop-filter: blur(14px); animation: in 0.35s var(--sw-ease); cursor: pointer; }
+    .toast { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; padding: 13px 16px; border-radius: 20px;
+      background: rgba(26, 27, 29, 0.82); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); box-shadow: 0 18px 40px -16px #000;
+      animation: in 0.35s var(--sw-ease); cursor: pointer; }
     .toast.success sw-icon { color: var(--sw-green); } .toast.error sw-icon { color: var(--sw-red); }
     .toast.info sw-icon { color: var(--sw-cyan); } .toast.alert { border-color: rgba(255, 201, 61, 0.45); } .toast.alert sw-icon { color: var(--sw-yellow); }
     .t { font-weight: 620; font-size: 14px; } .b { font-size: 13px; color: var(--sw-text-2); margin-top: 2px; }

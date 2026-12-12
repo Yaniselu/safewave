@@ -23,9 +23,9 @@ const expect = (cond, m) => { if (!cond) throw new Error('Expectation failed: ' 
   ctl.once('dialog', (d) => d.accept());
   await ctl.click('text=Reset demo data'); await ctl.waitForTimeout(4000); step('demo reset');
   await ctl.goto(BASE + '/control/overview'); await ctl.waitForTimeout(5000);
-  const before = await ctl.locator('.kpi').nth(1).locator('.k-v').innerText();
+  const before = await ctl.locator('.strip .stat').first().locator('.sv b').innerText();
   step('overview loaded, active incidents = ' + before.trim());
-  const ws = await ctl.locator('.conn').innerText(); step('control realtime: ' + ws.trim());
+  const ws = await ctl.locator('.fest .faint').innerText(); step('control realtime: ' + ws.trim());
 
   // Participant reports congestion at Main Stage.
   await mob.goto(BASE + '/welcome'); await mob.waitForTimeout(1500);
@@ -40,7 +40,7 @@ const expect = (cond, m) => { if (!cond) throw new Error('Expectation failed: ' 
   // Dashboard updates in real time; AI classifies and raises attention.
   await ctl.waitForTimeout(4000);
   await ctl.screenshot({ path: S + '2-control-live.png' });
-  const after = await ctl.locator('.kpi').nth(1).locator('.k-v').innerText();
+  const after = await ctl.locator('.strip .stat').first().locator('.sv b').innerText();
   expect(+after.trim() === +before.trim() + 1, 'dashboard updated in real time');
   step(`active incidents ${before.trim()} -> ${after.trim()} (no reload)`);
   const feedTop = await ctl.locator('.feed li').first().innerText(); step('feed top: ' + feedTop.replace(/\n/g, ' | ').slice(0, 120));

@@ -52,7 +52,7 @@ import { OpsStore } from '../core/ops.store';
     .sugg { margin-bottom: 16px; border-color: rgba(167,139,250,.3); }
     .match { display: grid; grid-template-columns: 1fr auto 1fr auto auto; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--sw-line); }
     .it { display: flex; gap: 10px; align-items: center; min-width: 0; } .it div { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .it b { font-size: 13.5px; } .it small { font-size: 12px; }
-    .it img, .row img, .ph { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex: none; }
+    .it img, .row img, .ph { width: 42px; height: 42px; border-radius: 14px; object-fit: cover; flex: none; }
     .ph { display: grid; place-items: center; background: var(--sw-bg-2); color: var(--sw-text-3); }
     .score { display: flex; gap: 6px; align-items: center; color: #cdbdff; }
     .why { display: flex; gap: 4px; flex-wrap: wrap; max-width: 260px; }

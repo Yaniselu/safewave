@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   CrowdLegendComponent, IconComponent, LEVEL_LABEL, NumberTickerComponent, VENUE_META, VenueView, ZoneView,
   compact, densityColor,
 } from '@sw/shared';
-import { FestivalMapComponent } from '@sw/shared/map';
+import { FestivalMapComponent, MapPin } from '@sw/shared/map';
 import { FestivalStore } from '../core/festival.store';
 import { LocationService } from '../core/location.service';
 
@@ -31,6 +32,32 @@ export class MapPage {
   readonly levelLabel = LEVEL_LABEL;
   readonly color = densityColor;
   readonly compact = compact;
+  /** A place another screen asked us to show (e.g. a staff task): /map?lat=..&lng=..&label=.. */
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
+  readonly target = computed<MapPin[]>(() => {
+    const q = this.query();
+    const lat = Number(q?.get('lat')), lng = Number(q?.get('lng'));
+    if (!q?.get('lat') || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    return [{ id: 'target', lat, lng, kind: 'help', priority: 'HIGH', label: q.get('label') ?? 'Task location' }];
+  });
+
+  constructor() {
+    // Deep links from other screens: ?lat&lng (a task), ?zone=<id>, ?find=WATER|TOILET|MEDICAL|INFO.
+    effect(() => {
+      const q = this.query();
+      const m = this.map();
+      const zones = this.store.zones();
+      if (!q || !m || !zones.length) return;
+      const t = this.target()[0];
+      const zone = q.get('zone');
+      const find = q.get('find');
+      untracked(() => setTimeout(() => {
+        if (t) m.flyTo(t.lat, t.lng, 18.2);
+        else if (zone) { const z = zones.find((x) => x.id === zone); if (z) this.selectZone(z); }
+        else if (find === 'WATER' || find === 'TOILET' || find === 'MEDICAL' || find === 'INFO') this.findNearest(find);
+      }, 450));
+    });
+  }
 
   readonly zoneCrowd = computed(() => {
     const z = this.selectedZone();

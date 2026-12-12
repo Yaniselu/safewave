@@ -17,8 +17,8 @@ O echipă, un eveniment, 24 de ore. Un monolit modular e mai rapid, mai ușor de
 **De ce Angular + Ionic?**
 O singură bibliotecă partajată (design system, client API, autentificare, hartă) pentru ambele aplicații. Ionic dă senzație nativă și se poate împacheta cu Capacitor pentru App Store și Google Play fără rescriere.
 
-**De ce MapLibre și nu Google Maps?**
-Fără cheie API în frontend (o regulă din brief), fără cost per afișare, randare WebGL pentru heatmap și zone 3D. Harta festivalului e GeoJSON-ul nostru, servit de pe propriul server.
+**De ce three.js și nu Google Maps?**
+Fără cheie API în frontend (o regulă din brief), fără cost per afișare, fără server de hărți. Festivalul e o zonă mică, așa că îl desenăm ca scenă 3D reală: clădiri, drumuri, copaci și mare din OpenStreetMap, plus scene animate, mulțime și heatmap. Datele sunt servite de pe propriul server.
 
 **Scalează?**
 Un singur container duce un festival mediu (câteva zeci de mii de participanți, rapoarte de ordinul sutelor pe oră). Pentru mai mult: mai multe instanțe în spatele unui load balancer, brokerul STOMP mutat pe RabbitMQ și rate-limiter-ul pe Redis. Sunt schimbări de configurare, nu rescrieri. PostgreSQL scalează vertical și cu replici de citire.

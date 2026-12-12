@@ -26,7 +26,7 @@ export interface DensitySeries { zoneId: string; name: string; points: { at: str
         @for (t of xTicks(); track t.i) { <text class="ax" [attr.x]="x(t.i)" [attr.y]="H - 8" text-anchor="middle">{{ t.label }}</text> }
         @for (s of context(); track s.zoneId) { <path class="ln" [attr.d]="s.d" [attr.stroke]="ctx" /> }
         @for (s of colored(); track s.zoneId) {
-          <path class="ln strong" [attr.d]="s.d" [attr.stroke]="s.color" />
+          <path class="ln strong draw" pathLength="1" [attr.d]="s.d" [attr.stroke]="s.color" />
           <text class="end" [attr.x]="s.endX + 8" [attr.y]="s.labelY + 4">{{ s.name }}</text>
         }
         @if (hover() !== null) {
@@ -48,19 +48,20 @@ export interface DensitySeries { zoneId: string; name: string; points: { at: str
     :host { display: block; }
     .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--sw-text-2); margin-bottom: 10px; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; } .legend i { width: 14px; height: 3px; border-radius: 2px; }
-    .legend i.ctx { background: rgba(148,170,210,.35); } .legend i.dash { background: none; border-top: 2px dashed rgba(255,77,109,.6); height: 0; }
+    .legend i.ctx { background: rgba(220, 222, 226, .35); } .legend i.dash { background: none; border-top: 2px dashed rgba(255,77,109,.6); height: 0; }
     .th { margin-left: auto; }
     .wrap { position: relative; }
     svg { width: 100%; height: 260px; display: block; overflow: visible; }
-    .grid { stroke: rgba(148,170,210,.1); }
+    .grid { stroke: rgba(220, 222, 226, .1); }
     .thr { stroke: rgba(255,77,109,.55); stroke-dasharray: 5 5; }
     .ax { fill: var(--sw-text-3); font: 11px var(--sw-font-mono); }
-    .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+    .ln { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; animation: sw-fade .8s ease both; }
+    .ln.draw { animation: sw-draw 1.6s var(--sw-ease) .1s forwards; }
     .ln.strong { stroke-width: 2; }
     .end { fill: var(--sw-text); font: 600 11.5px var(--sw-font); }
-    .cross { stroke: rgba(148,170,210,.45); }
-    .mk { stroke: var(--sw-surface); stroke-width: 2; }
-    .tip { position: absolute; top: 0; transform: translateX(14px); background: var(--sw-surface-3); border: 1px solid var(--sw-line-strong); border-radius: 10px; padding: 8px 10px; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 3px; min-width: 170px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 2; }
+    .cross { stroke: rgba(220, 222, 226, .45); }
+    .mk { stroke: #111214; stroke-width: 2; }
+    .tip { position: absolute; top: 0; transform: translateX(14px); background: rgba(26, 27, 29, .94); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); border-radius: 14px; padding: 8px 10px; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 3px; min-width: 170px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 2; }
     .tip.flip { transform: translateX(calc(-100% - 14px)); }
     .tip span { display: flex; align-items: center; gap: 6px; color: var(--sw-text); } .tip span.dim { color: var(--sw-text-3); }
     .tip i { width: 8px; height: 8px; border-radius: 2px; } .tip em { margin-left: auto; font-style: normal; font-family: var(--sw-font-mono); }

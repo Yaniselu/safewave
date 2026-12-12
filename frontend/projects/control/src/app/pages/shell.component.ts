@@ -1,54 +1,73 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, BrandComponent, ClockService, IconComponent } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
 interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; }
+interface NavGroup { title: string | null; items: NavItem[]; }
 
 @Component({
   selector: 'sw-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandComponent, IconComponent],
+  host: { '(document:keydown)': 'onKey($event)', '(document:click)': 'onDocClick($event)' },
   template: `
     <div class="shell" [class.collapsed]="collapsed()">
-      <aside class="side">
-        <div class="brand"><sw-brand [size]="26" sub="Control" /></div>
-        <nav aria-label="Main">
-          @for (n of nav; track n.path) {
-            @if (!n.managerOnly || isManager()) {
-              <a [routerLink]="n.path" routerLinkActive="on" [title]="n.label">
-                <sw-icon [name]="n.icon" [size]="18" /><span>{{ n.label }}</span>
-                @if (n.badge && n.badge() > 0) { <b class="badge">{{ n.badge() }}</b> }
-              </a>
+      <aside class="side panel">
+        <div class="brand"><sw-brand [size]="34" sub="Control" /></div>
+        <nav aria-label="Main" class="scroll-thin">
+          @for (g of groups; track $index) {
+            @if (g.title) { <p class="grp label">{{ g.title }}</p> }
+            @for (n of g.items; track n.path) {
+              @if (!n.managerOnly || isManager()) {
+                <a [routerLink]="n.path" routerLinkActive="on" [title]="n.label">
+                  <span class="ico"><sw-icon [name]="n.icon" [size]="16" /></span><span class="label">{{ n.label }}</span>
+                  @if (n.badge && n.badge() > 0) { <b class="badge">{{ n.badge() }}</b> }
+                </a>
+              }
             }
           }
         </nav>
         <div class="side-foot">
-          <div class="ai" [class.on]="store.aiStatus()?.claudeConfigured">
-            <sw-icon name="brain" [size]="15" />
-            <div><b>{{ store.aiStatus()?.claudeConfigured ? 'Claude AI' : 'Rule-based AI' }}</b>
+          <div class="ai" [class.on]="store.aiStatus()?.claudeConfigured" [title]="store.aiStatus()?.claudeConfigured ? 'Claude AI' : 'Rule-based AI'">
+            <span class="ico"><sw-icon name="brain" [size]="15" /></span>
+            <div class="label"><b>{{ store.aiStatus()?.claudeConfigured ? 'Claude AI' : 'Rule-based AI' }}</b>
               <small>{{ store.aiStatus()?.claudeConfigured ? 'Suggestions only · human decides' : 'Offline mode · human decides' }}</small></div>
           </div>
-          <div class="me">
-            <span class="av">{{ initials() }}</span>
-            <div class="who"><b>{{ auth.user()?.displayName }}</b><small>{{ roleLabel() }}</small></div>
-            <button class="btn ghost sm" (click)="logout()" aria-label="Sign out" title="Sign out"><sw-icon name="log-out" [size]="16" /></button>
-          </div>
+          <button class="logout" (click)="logout()" title="Sign out">
+            <span class="ico"><sw-icon name="log-out" [size]="16" /></span><span class="label">Log out</span>
+          </button>
         </div>
       </aside>
 
       <div class="main">
         <header class="top">
-          <button class="btn ghost sm collapse" (click)="collapsed.set(!collapsed())" aria-label="Toggle sidebar"><sw-icon name="layout-dashboard" [size]="16" /></button>
+          <button class="btn round glass-btn" (click)="collapsed.set(!collapsed())" aria-label="Toggle sidebar" title="Toggle sidebar"><sw-icon name="panel-left" [size]="17" /></button>
+          <form class="search" role="search" (submit)="search($event)">
+            <sw-icon name="search" [size]="16" />
+            <input #searchBox type="search" name="q" placeholder="Search incidents, zones, reporters…" maxlength="80" aria-label="Search incidents" />
+            <kbd>⌘K</kbd>
+          </form>
           <div class="fest">
+            <span class="dot" [class.pulse]="store.connection() === 'online'" [class.on]="store.connection() === 'online'"></span>
             <b>{{ store.festival()?.name ?? 'Loading…' }}</b>
-            <span class="faint">{{ store.festival()?.locationName }}</span>
+            <span class="faint">{{ store.connection() === 'online' ? 'Live' : store.connection() === 'connecting' ? 'Connecting…' : 'Offline' }} · {{ time() }}</span>
           </div>
           <div class="grow"></div>
-          <span class="conn" [class.online]="store.connection() === 'online'" [attr.aria-label]="'Realtime ' + store.connection()">
-            <span class="dot" [class.pulse]="store.connection() === 'online'"></span>{{ store.connection() === 'online' ? 'Live' : store.connection() === 'connecting' ? 'Connecting…' : 'Offline' }}
-          </span>
-          <span class="time mono">{{ time() }}</span>
-          <a class="btn sm" routerLink="/simulation" title="Simulation controls"><sw-icon name="radio" [size]="15" /> Simulation</a>
+          <a class="btn round glass-btn" routerLink="/alerts" title="Alerts" aria-label="Alerts"><sw-icon name="megaphone" [size]="17" /></a>
+          <a class="btn round glass-btn" routerLink="/simulation" title="Simulation controls" aria-label="Simulation controls"><sw-icon name="radio" [size]="17" /></a>
+          <div class="me-wrap">
+            <button class="me" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-haspopup="menu">
+              @if (auth.user()?.avatarUrl; as url) { <img class="av" [src]="url" alt="" /> } @else { <span class="av">{{ initials() }}</span> }
+              <span class="who"><b>{{ auth.user()?.displayName }}</b><small>{{ auth.user()?.email }}</small></span>
+              <sw-icon name="chevron-down" [size]="16" />
+            </button>
+            @if (menuOpen()) {
+              <div class="menu" role="menu">
+                <div class="mrole"><small class="faint">Signed in as</small><b>{{ roleLabel() }}</b></div>
+                <button role="menuitem" (click)="logout()"><sw-icon name="log-out" [size]="15" /> Sign out</button>
+              </div>
+            }
+          </div>
         </header>
         @if (store.error() && !store.bundle()) {
           <div class="page"><div class="panel empty"><sw-icon name="circle-alert" [size]="28" /><p class="title">{{ store.error() }}</p><button class="btn" (click)="store.ensureLoaded(true)">Retry</button></div></div>
@@ -59,32 +78,97 @@ interface NavItem { path: string; label: string; icon: string; badge?: () => num
     </div>
   `,
   styles: [`
-    .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; transition: grid-template-columns .25s var(--sw-ease); }
-    .shell.collapsed { grid-template-columns: 72px 1fr; }
-    .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; border-right: 1px solid var(--sw-line); background: rgba(8, 13, 24, 0.7); backdrop-filter: blur(12px); padding: 18px 12px; overflow: hidden; }
-    .brand { padding: 2px 8px 20px; }
-    nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
-    nav a { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 10px; color: var(--sw-text-2); font-weight: 520; font-size: 14px; white-space: nowrap; position: relative; }
-    nav a:hover { background: rgba(255,255,255,.04); color: var(--sw-text); }
-    nav a.on { background: rgba(46, 230, 255, 0.08); color: var(--sw-text); box-shadow: inset 2px 0 0 var(--sw-cyan); }
-    nav a.on sw-icon { color: var(--sw-cyan); }
-    .badge { margin-left: auto; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--sw-red); color: #1a0007; font: 700 11.5px/20px var(--sw-font-mono); text-align: center; }
-    .collapsed nav a span, .collapsed .who, .collapsed .ai div, .collapsed .brand ::ng-deep .label { display: none; }
-    .collapsed .badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; padding: 0 4px; }
-    .side-foot { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--sw-line); }
-    .ai { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: rgba(167,139,250,.07); border: 1px solid rgba(167,139,250,.2); color: #cdbdff; }
-    .ai div { display: flex; flex-direction: column; } .ai b { font-size: 12.5px; } .ai small { font-size: 11px; color: var(--sw-text-3); }
-    .me { display: flex; align-items: center; gap: 10px; padding: 4px; }
-    .av { width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center; background: linear-gradient(140deg, #2ee6ff, #3d7bff); color: #00141a; font: 750 13px var(--sw-font-display); }
-    .who { display: flex; flex-direction: column; min-width: 0; flex: 1; } .who b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .who small { font-size: 11.5px; color: var(--sw-text-3); }
+    .shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 20px; min-height: 100vh; padding: 20px; transition: grid-template-columns .25s var(--sw-ease); }
+    .shell.collapsed { grid-template-columns: 84px minmax(0, 1fr); }
+
+    /* Sidebar: a floating glass card */
+    .side { position: sticky; top: 20px; height: calc(100vh - 40px); display: flex; flex-direction: column; padding: 22px 14px 14px; border-radius: var(--sw-radius-l); overflow: hidden; }
+    .brand { padding: 0 8px 22px; }
+    nav { display: flex; flex-direction: column; gap: 8px; flex: 1; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+    .grp { font-size: 12.5px; color: var(--sw-text-2); margin: 12px 10px 2px; white-space: nowrap; }
+    nav a, .logout {
+      display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 7px; border-radius: var(--sw-radius-pill); flex: none;
+      background: var(--sw-surface); border: 1px solid var(--sw-line); color: var(--sw-text); font-weight: 500; font-size: 14px; white-space: nowrap; position: relative;
+      transition: background .2s, border-color .2s;
+    }
+    nav a:hover, .logout:hover { background: var(--sw-surface-2); border-color: var(--sw-line-strong); }
+    nav a.on { background: var(--sw-surface-2); border-color: var(--sw-line-strong); }
+    nav a.on .ico { background: var(--sw-lime); color: var(--sw-accent-ink); }
+    .ico { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--sw-surface-3); color: var(--sw-text); transition: background .2s, color .2s; }
+    .badge { margin-left: auto; margin-right: 6px; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--sw-red); color: #fff; font: 650 11.5px/22px var(--sw-font); text-align: center; }
+    .side-foot { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
+    .ai { display: flex; gap: 10px; align-items: center; padding: 8px 12px 8px 7px; border-radius: 22px; background: rgba(167,139,250,.1); border: 1px solid rgba(167,139,250,.24); color: #d6c9ff; }
+    .ai .ico { background: rgba(167,139,250,.2); color: #e4dbff; }
+    .ai div { display: flex; flex-direction: column; min-width: 0; } .ai b { font-size: 12.5px; } .ai small { font-size: 11px; color: var(--sw-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .logout { cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; text-align: left; }
+
+    .collapsed .label, .collapsed .brand ::ng-deep .label { display: none !important; }
+    .collapsed .brand { padding-left: 11px; }
+    .collapsed nav a, .collapsed .logout { justify-content: center; padding: 0; width: 48px; align-self: center; }
+    .collapsed .ai { justify-content: center; padding: 7px; width: 48px; align-self: center; }
+    .collapsed .badge { position: absolute; top: -2px; right: -4px; margin: 0; min-width: 18px; height: 18px; font-size: 10px; line-height: 18px; padding: 0 5px; }
+
+    /* Top bar: floating glass controls, no bar background */
     .main { min-width: 0; }
-    .top { position: sticky; top: 0; z-index: 20; height: 60px; display: flex; align-items: center; gap: 14px; padding: 0 22px; border-bottom: 1px solid var(--sw-line); background: rgba(5, 8, 15, 0.75); backdrop-filter: blur(14px); }
-    .fest { display: flex; align-items: baseline; gap: 10px; min-width: 0; } .fest b { font-size: 15px; white-space: nowrap; } .fest span { font-size: 13px; white-space: nowrap; }
+    .top { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; min-height: 52px; }
+    .glass-btn { width: 48px; height: 48px; background: var(--sw-surface); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border-color: var(--sw-line-strong); color: var(--sw-text); flex: none; }
+    .search { display: flex; align-items: center; gap: 10px; height: 48px; width: min(360px, 32vw); padding: 0 8px 0 16px; border-radius: 16px;
+      background: var(--sw-surface); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); color: var(--sw-text-2); }
+    .search:focus-within { border-color: rgba(var(--sw-lime-rgb), .55); }
+    .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--sw-text); font: inherit; font-size: 14px; }
+    .search input::placeholder { color: var(--sw-text-2); }
+    .search input::-webkit-search-cancel-button { filter: invert(1); opacity: .5; }
+    kbd { height: 32px; min-width: 40px; padding: 0 8px; border-radius: 10px; display: grid; place-items: center; background: var(--sw-surface-3); color: var(--sw-text); font: 560 12px var(--sw-font); }
+    .fest { display: flex; align-items: center; gap: 9px; height: 48px; padding: 0 16px; border-radius: var(--sw-radius-pill); min-width: 0;
+      background: var(--sw-surface); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line); }
+    .fest b { font-size: 14px; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fest span.faint { font-size: 13px; white-space: nowrap; }
+    .fest .dot { color: var(--sw-text-3); } .fest .dot.on { color: var(--sw-lime); }
     .grow { flex: 1; }
-    .conn { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--sw-text-3); } .conn .dot { color: var(--sw-text-3); }
-    .conn.online { color: #7ff0c2; } .conn.online .dot { color: var(--sw-green); }
-    .time { font-size: 13px; color: var(--sw-text-2); }
-    @media (max-width: 900px) { .shell, .shell.collapsed { grid-template-columns: 72px 1fr; } nav a span, .who, .ai div { display: none; } .fest span, .time { display: none; } }
+    .me-wrap { position: relative; }
+    .me { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px 0 6px; border-radius: var(--sw-radius-pill); cursor: pointer; color: var(--sw-text);
+      background: var(--sw-surface); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); }
+    .me:hover { background: var(--sw-surface-2); }
+    .av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; object-fit: cover; background: var(--sw-pill); color: var(--sw-pill-ink); font: 650 14px var(--sw-font-display); }
+    .who { display: flex; flex-direction: column; min-width: 0; text-align: left; line-height: 1.25; }
+    .who b { font-size: 14px; font-weight: 560; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+    .who small { font-size: 12px; color: var(--sw-text-3); white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+    .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; min-width: 220px; padding: 8px; border-radius: 20px; display: flex; flex-direction: column; gap: 4px;
+      background: rgba(26, 27, 29, .9); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); box-shadow: 0 24px 50px -20px #000; }
+    .mrole { display: flex; flex-direction: column; padding: 8px 10px; } .mrole b { font-size: 13.5px; font-weight: 560; }
+    .menu button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 14px; border: 0; background: var(--sw-surface); cursor: pointer; font-size: 13.5px; }
+    .menu button:hover { background: var(--sw-surface-3); }
+
+    @media (max-width: 1280px) { .fest span.faint { display: none; } }
+    @media (max-width: 1100px) { .fest { display: none; } .who { display: none; } .me { padding-right: 10px; } }
+    @media (max-width: 900px) {
+      .shell, .shell.collapsed { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 12px; }
+      .side { top: 12px; height: calc(100vh - 24px); }
+      .label, .brand ::ng-deep .label { display: none !important; }
+      .brand { padding-left: 11px; }
+      nav a, .logout { justify-content: center; padding: 0; width: 48px; align-self: center; }
+      .ai { justify-content: center; padding: 7px; width: 48px; align-self: center; }
+      .badge { position: absolute; top: -2px; right: -4px; margin: 0; min-width: 18px; height: 18px; font-size: 10px; line-height: 18px; padding: 0 5px; }
+      .search { flex: 1; width: auto; } kbd { display: none; }
+    }
+    /* Phones: the sidebar becomes a floating bottom bar, the top bar keeps only search + account. */
+    @media (max-width: 640px) {
+      .shell, .shell.collapsed { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 10px 10px calc(env(safe-area-inset-bottom, 0px) + 90px); }
+      .side { position: fixed; z-index: 50; top: auto; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); height: 66px;
+        flex-direction: row; align-items: center; padding: 0 8px; border-radius: 999px; background: rgba(22, 23, 25, .72); }
+      .brand, .side-foot, .grp { display: none; }
+      nav { flex-direction: row; align-items: center; gap: 4px; overflow-x: auto; overflow-y: hidden; margin: 0; padding: 0; scrollbar-width: none; }
+      nav::-webkit-scrollbar { display: none; }
+      nav a { width: 50px; height: 50px; justify-content: center; padding: 0; border-color: transparent; background: transparent; }
+      nav a.on { background: transparent; border-color: transparent; }
+      .ico { width: 40px; height: 40px; }
+      .badge { top: 0; right: 0; }
+      .top { gap: 8px; margin-bottom: 12px; }
+      .top > .glass-btn:first-child, .top > a.glass-btn[routerLink="/simulation"] { display: none; }
+      .glass-btn { width: 44px; height: 44px; }
+      .search { height: 44px; min-width: 0; padding-left: 12px; }
+      .me { height: 46px; padding: 0 8px 0 4px; } .av { width: 36px; height: 36px; }
+      .grow { display: none; }
+    }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -93,20 +177,29 @@ export class ShellComponent implements OnInit {
   readonly store = inject(OpsStore);
   private readonly router = inject(Router);
   private readonly clock = inject(ClockService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
   readonly collapsed = signal(false);
+  readonly menuOpen = signal(false);
   readonly isManager = computed(() => this.auth.hasRole('MANAGER', 'ADMIN'));
   readonly time = computed(() => new Date(this.clock.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
   readonly roleLabel = computed(() => ({ STAFF: 'Staff', MANAGER: 'Operations manager', ADMIN: 'Administrator', PARTICIPANT: 'Participant' })[this.auth.user()?.role ?? 'STAFF']);
 
-  readonly nav: NavItem[] = [
-    { path: '/overview', label: 'Overview', icon: 'layout-dashboard' },
-    { path: '/incidents', label: 'Incidents', icon: 'triangle-alert', badge: () => this.store.overview()?.kpis.openReports ?? 0 },
-    { path: '/help', label: 'Help requests', icon: 'hand-heart', badge: () => this.store.overview()?.kpis.openHelp ?? 0 },
-    { path: '/alerts', label: 'Alerts', icon: 'megaphone' },
-    { path: '/team', label: 'Team', icon: 'users' },
-    { path: '/analytics', label: 'Analytics', icon: 'bar-chart3' },
-    { path: '/lost-found', label: 'Lost & found', icon: 'package-search' },
-    { path: '/assistant', label: 'AI assistant', icon: 'sparkles' },
+  readonly groups: NavGroup[] = [
+    { title: null, items: [
+      { path: '/overview', label: 'Dashboard', icon: 'layout-dashboard' },
+      { path: '/incidents', label: 'Incidents', icon: 'triangle-alert', badge: () => this.store.overview()?.kpis.openReports ?? 0 },
+      { path: '/help', label: 'Help requests', icon: 'hand-heart', badge: () => this.store.overview()?.kpis.openHelp ?? 0 },
+      { path: '/alerts', label: 'Alerts', icon: 'megaphone' },
+    ] },
+    { title: 'Response', items: [
+      { path: '/team', label: 'Team', icon: 'users' },
+      { path: '/lost-found', label: 'Lost & found', icon: 'package-search' },
+    ] },
+    { title: 'Intelligence', items: [
+      { path: '/analytics', label: 'Analytics', icon: 'bar-chart3' },
+      { path: '/assistant', label: 'AI assistant', icon: 'sparkles' },
+    ] },
   ];
 
   ngOnInit() { this.store.ensureLoaded(); }
@@ -115,7 +208,33 @@ export class ShellComponent implements OnInit {
     return (this.auth.user()?.displayName ?? '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   }
 
+  /** ⌘K / Ctrl+K focuses the search box; Escape closes the account menu. */
+  onKey(ev: KeyboardEvent) {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+      ev.preventDefault();
+      this.searchBox()?.nativeElement.focus();
+      this.searchBox()?.nativeElement.select();
+    } else if (ev.key === 'Escape') {
+      this.menuOpen.set(false);
+    }
+  }
+
+  onDocClick(ev: MouseEvent) {
+    if (!this.menuOpen()) return;
+    const wrap = this.host.nativeElement.querySelector('.me-wrap');
+    if (wrap && !wrap.contains(ev.target as Node)) this.menuOpen.set(false);
+  }
+
+  search(ev: Event) {
+    ev.preventDefault();
+    const input = this.searchBox()?.nativeElement;
+    const q = input?.value.trim() ?? '';
+    this.router.navigate(['/incidents'], { queryParams: q ? { search: q } : {} });
+    input?.blur();
+  }
+
   async logout() {
+    this.menuOpen.set(false);
     await this.auth.logout();
     this.store.reset();
     this.router.navigateByUrl('/login', { replaceUrl: true });

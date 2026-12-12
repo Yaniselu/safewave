@@ -1,21 +1,40 @@
 <div class="page">
-  <div class="page-title">
-    <div>
-      <p class="eyebrow">Control room · {{ store.overview()?.crowdSource === 'SIMULATED' ? 'simulated sensors' : 'live' }}</p>
-      <h1>Overview</h1>
-    </div>
-    <div class="actions">
-      <button class="btn" (click)="loadBriefing()" [disabled]="briefingBusy()">
-        <sw-icon name="sparkles" [size]="15" /> {{ briefingBusy() ? 'Summarizing…' : 'AI shift briefing' }}
-      </button>
+  <!-- KPI strip: glass pills with a round icon, like the sidebar items -->
+  <section class="strip">
+    @if (kpis(); as k) {
+      <a class="stat" routerLink="/incidents" [class.hot]="k.urgentReports > 0">
+        <span class="ico"><sw-icon name="triangle-alert" [size]="16" /></span>
+        <span class="sv"><b><sw-number [value]="k.activeReports" /></b><small>Active incidents · {{ k.urgentReports }} urgent</small></span>
+      </a>
+      <a class="stat" routerLink="/help" [class.hot]="k.openHelp > 0">
+        <span class="ico"><sw-icon name="hand-heart" [size]="16" /></span>
+        <span class="sv"><b><sw-number [value]="k.openHelp" /></b><small>Help requests open</small></span>
+      </a>
+      <a class="stat" routerLink="/team">
+        <span class="ico"><sw-icon name="shield-check" [size]="16" /></span>
+        <span class="sv"><b><sw-number [value]="k.staffAvailable" /><i>/{{ k.staffOnDuty }}</i></b><small>Staff available · {{ k.staffBusy }} busy</small></span>
+      </a>
+      <div class="stat">
+        <span class="ico"><sw-icon name="timer" [size]="16" /></span>
+        <span class="sv"><b>@if (k.avgResolutionMin != null) { <sw-number [value]="k.avgResolutionMin" /><i>min</i> } @else { — }</b><small>Avg. resolution · {{ k.resolvedLast24h }} in 24 h</small></span>
+      </div>
+      <div class="stat ai">
+        <span class="ico"><sw-icon name="sparkles" [size]="16" /></span>
+        <span class="sv"><b><sw-number [value]="k.openInsights" /></b><small>AI insights · {{ k.duplicatesMerged }} grouped</small></span>
+      </div>
+    } @else {
+      @for (i of [1,2,3,4,5]; track i) { <div class="stat skeleton"></div> }
+    }
+    <div class="strip-actions">
+      <button class="btn" (click)="loadBriefing()" [disabled]="briefingBusy()"><sw-icon name="sparkles" [size]="15" /> {{ briefingBusy() ? 'Summarizing…' : 'AI shift briefing' }}</button>
       <a class="btn primary" routerLink="/alerts"><sw-icon name="megaphone" [size]="15" /> Publish alert</a>
     </div>
-  </div>
+  </section>
 
   @if (briefing(); as b) {
-    <section class="ai-box briefing">
+    <section class="ai-box note">
       <div class="bh"><span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI briefing · {{ b.provider === 'claude' ? 'Claude' : 'rule engine' }} · {{ b.generatedAt | ago }}</span>
-        <button class="btn ghost sm" (click)="briefing.set(null)" aria-label="Close briefing"><sw-icon name="x" [size]="14" /></button></div>
+        <button class="btn ghost sm round" (click)="briefing.set(null)" aria-label="Close briefing"><sw-icon name="x" [size]="14" /></button></div>
       <h3>{{ b.result.headline }}</h3>
       <ul>@for (h of b.result.highlights; track $index) { <li>{{ h }}</li> }</ul>
       @if (b.result.zonesNeedingAttention.length) {
@@ -24,154 +43,247 @@
       <p class="disclaimer">Generated from current reports, help requests and simulated crowd data. Verify before acting.</p>
     </section>
   }
+  @if (zoneAi(); as a) {
+    <section class="ai-box note">
+      <div class="bh"><span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI zone assessment · {{ focusRow()?.name }} · <span [class]="'prio ' + a.result.severity">{{ a.result.severity }}</span></span>
+        <button class="btn ghost sm round" (click)="zoneAi.set(null)" aria-label="Close assessment"><sw-icon name="x" [size]="14" /></button></div>
+      <h3>{{ a.result.title }}</h3>
+      <p class="sum">{{ a.result.summary }}</p>
+      @if (a.result.recommendations.length) { <ul>@for (r of a.result.recommendations; track $index) { <li>{{ r }}</li> }</ul> }
+      <p class="disclaimer">{{ a.provider === 'claude' ? 'Claude' : 'Rule engine' }}{{ a.fallback ? ' (fallback)' : '' }} · suggestion only, a person decides.</p>
+    </section>
+  }
 
-  <!-- KPI row -->
-  <section class="kpis">
-    @if (kpis(); as k) {
-      <div class="kpi panel">
-        <span class="k-l"><sw-icon name="users" [size]="15" /> On site</span>
-        <span class="k-v"><sw-number [value]="k.attendanceEstimate" /></span>
-        <div class="bar"><i [style.width.%]="occupancy()" [style.background]="color(occupancy())"></i></div>
-        <span class="k-s">{{ occupancy() }}% of {{ compact(k.capacityTotal) }} capacity</span>
+  <div class="board">
+    <!-- 1 · On site (stat card with two inner panes) -->
+    <section class="panel card onsite">
+      <div class="card-head">
+        <h2><sw-icon name="users" [size]="16" /> On site now</h2>
+        <a class="btn round sm" routerLink="/analytics" title="Open analytics" aria-label="Open analytics"><sw-icon name="arrow-up-right" [size]="15" /></a>
       </div>
-      <a class="kpi panel" routerLink="/incidents" [class.hot]="k.urgentReports > 0">
-        <span class="k-l"><sw-icon name="triangle-alert" [size]="15" /> Active incidents</span>
-        <span class="k-v"><sw-number [value]="k.activeReports" /></span>
-        <span class="k-s"><b [class.red]="k.urgentReports > 0">{{ k.urgentReports }} urgent</b> · {{ k.openReports }} unassigned</span>
-      </a>
-      <a class="kpi panel" routerLink="/help" [class.hot]="k.openHelp > 0">
-        <span class="k-l"><sw-icon name="hand-heart" [size]="15" /> Help requests</span>
-        <span class="k-v"><sw-number [value]="k.openHelp" /></span>
-        <span class="k-s">waiting or in progress</span>
-      </a>
-      <a class="kpi panel" routerLink="/team">
-        <span class="k-l"><sw-icon name="shield-check" [size]="15" /> Staff available</span>
-        <span class="k-v"><sw-number [value]="k.staffAvailable" /><small>/{{ k.staffOnDuty }}</small></span>
-        <span class="k-s">{{ k.staffBusy }} on an intervention</span>
-      </a>
-      <div class="kpi panel">
-        <span class="k-l"><sw-icon name="timer" [size]="15" /> Avg. resolution</span>
-        <span class="k-v">@if (k.avgResolutionMin != null) { <sw-number [value]="k.avgResolutionMin" /><small>min</small> } @else { — }</span>
-        <span class="k-s">{{ k.resolvedLast24h }} resolved in 24 h</span>
-      </div>
-      <div class="kpi panel ai">
-        <span class="k-l"><sw-icon name="sparkles" [size]="15" /> AI insights</span>
-        <span class="k-v"><sw-number [value]="k.openInsights" /></span>
-        <span class="k-s">{{ k.duplicatesMerged }} duplicate reports grouped</span>
-      </div>
-    } @else {
-      @for (i of [1,2,3,4,5,6]; track i) { <div class="kpi panel skeleton"></div> }
-    }
-  </section>
-
-  <!-- Map + zones -->
-  <section class="map-row">
-    <div class="panel map-card">
-      @if (store.bundle(); as bundle) {
-        <sw-festival-map [bundle]="bundle" [crowd]="store.crowd()" [attention]="store.attention()" [pins]="pins()"
-          [selectedZoneId]="selectedZone()?.id ?? null" [pitch]="48"
-          (zoneSelected)="selectZone($event)" (pinSelected)="openPin($event)" />
-        <div class="map-over">
-          <sw-crowd-legend [simulated]="true" />
-        </div>
-        <div class="map-keys glass">
-          <span><i class="pin r"></i> Report</span><span><i class="pin h"></i> Help request</span><span><i class="flag"></i> AI attention</span>
-        </div>
-      } @else { <div class="skeleton fill"></div> }
-    </div>
-
-    <aside class="panel side">
-      @if (selectedZone(); as z) {
-        <div class="zone-detail">
-          <div class="card-head">
-            <h2><button class="btn ghost sm" (click)="selectZone(null)" aria-label="Back to all zones"><sw-icon name="arrow-left" [size]="15" /></button> {{ z.name }}</h2>
-            @if (selectedRow()?.flagged) { <span class="chip red"><sw-icon name="sparkles" [size]="12" /> AI attention</span> }
+      @if (kpis(); as k) {
+        <p class="big"><sw-number [value]="k.attendanceEstimate" /><small>people</small></p>
+        <div class="panes">
+          <div class="inset pane">
+            <b>{{ occupancy() }}%<small> of {{ compact(k.capacityTotal) }}</small></b>
+            <span>Capacity used</span>
+            <div class="bar"><i [style.width.%]="occupancy()" [style.background]="color(occupancy())"></i></div>
           </div>
-          @if (selectedRow(); as r) {
-            <div class="big">
-              <span class="pct" [style.color]="color(r.densityPct)"><sw-number [value]="r.densityPct" suffix="%" /></span>
-              <span class="lv">{{ levelLabel[r.level] }}<br /><small class="faint">≈ {{ compact(r.peopleEstimate) }} / {{ compact(r.capacity) }} people</small></span>
-            </div>
-            <dl class="kv">
-              <dt>Trend (5 min)</dt><dd><sw-icon [name]="trendIcon(r.trend)" [size]="14" /> {{ r.trend > 0 ? '+' : '' }}{{ r.trend }} pts</dd>
-              <dt>Active reports</dt><dd>{{ r.activeReports }}</dd>
-              <dt>Open help</dt><dd>{{ r.openHelp }}</dd>
-            </dl>
-          }
-          <p class="desc">{{ z.description }}</p>
-          <div class="zbtns">
-            <button class="btn" (click)="analyzeZone()" [disabled]="zoneAiBusy()"><sw-icon name="sparkles" [size]="15" /> {{ zoneAiBusy() ? 'Analyzing…' : 'AI zone summary' }}</button>
-            <button class="btn" (click)="draftAlert()"><sw-icon name="megaphone" [size]="15" /> Draft alert</button>
-            <a class="btn ghost" [routerLink]="['/incidents']" [queryParams]="{ zone: z.id }">Reports</a>
+          <div class="pane light">
+            <b [class.up]="crowdTrend() > 0" [class.down]="crowdTrend() < 0">{{ crowdTrend() > 0 ? '+' : '' }}{{ crowdTrend() }} pts</b>
+            <span>Crowd trend · 5 min</span>
           </div>
-          @if (zoneAi(); as a) {
-            <div class="ai-box zai">
-              <span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI assessment · <span [class]="'prio ' + a.result.severity">{{ a.result.severity }}</span></span>
-              <h3>{{ a.result.title }}</h3>
-              <p>{{ a.result.summary }}</p>
-              @if (a.result.recommendations.length) { <ul>@for (r of a.result.recommendations; track $index) { <li>{{ r }}</li> }</ul> }
-              <small class="faint">{{ a.provider === 'claude' ? 'Claude' : 'Rule engine' }}{{ a.fallback ? ' (fallback)' : '' }} · suggestion only</small>
-            </div>
-          }
         </div>
       } @else {
-        <div class="card-head"><h2><sw-icon name="map" [size]="16" /> Zones</h2><span class="sub">busiest first</span></div>
-        <div class="zone-list scroll-thin">
-          @for (z of zones(); track z.zoneId) {
-            <button class="zrow" (click)="selectZoneById(z.zoneId)">
-              <span class="zn"><b>{{ z.name }}</b>
-                <small class="faint">{{ compact(z.peopleEstimate) }} people@if (z.activeReports) { · {{ z.activeReports }} report{{ z.activeReports > 1 ? 's' : '' }} }</small></span>
-              <span class="flag-slot">@if (z.flagged) { <sw-icon name="sparkles" [size]="14" class="flag-i" [attr.aria-label]="'AI attention'" /> }</span>
-              <sw-icon [name]="trendIcon(z.trend)" [size]="14" class="faint" />
-              <span class="meter"><i [style.width.%]="z.densityPct" [style.background]="color(z.densityPct)"></i></span>
-              <span class="zp mono">{{ z.densityPct }}%</span>
-            </button>
-          } @empty { @for (i of [1,2,3,4,5]; track i) { <div class="skeleton zsk"></div> } }
+        <div class="skeleton" style="height: 150px"></div>
+      }
+    </section>
+
+    <!-- 2 · Crowd pulse (lime line over context lines) -->
+    <section class="panel card pulse">
+      <div class="card-head">
+        <h2>Crowd pulse <span class="dot-i" title="Capacity-weighted density; grey lines are individual zones"><sw-icon name="info" [size]="13" /></span></h2>
+        <span class="chip" [class.lime]="!!selectedZone()">{{ selectedZone()?.name ?? 'Festival average' }}</span>
+      </div>
+      @if (analytics(); as a) {
+        <sw-pulse-chart [series]="a.crowd" [highlight]="selectedZone()?.id ?? null" [weights]="weights()" [height]="176" />
+      } @else {
+        <div class="skeleton" style="height: 176px"></div>
+      }
+    </section>
+
+    <!-- 3 · Zone focus (the "wallet": now → in 15 min) -->
+    <section class="panel card focus">
+      <div class="card-head">
+        <h2>Zone focus</h2>
+        <div class="tabs">
+          <a class="tl" [routerLink]="['/incidents']" [queryParams]="{ zone: focusId() }">Reports</a>
+          <button class="tl" (click)="analyzeZone()" [disabled]="zoneAiBusy() || !focusId()">{{ zoneAiBusy() ? 'Analyzing…' : 'AI summary' }}</button>
+          <button class="btn primary sm" (click)="draftAlert()" [disabled]="!focusId()">Draft alert</button>
+        </div>
+      </div>
+      @if (focusRow(); as r) {
+        <div class="inset now">
+          <div class="nrow">
+            <span class="ico lg"><sw-icon [name]="zoneIcon(r.kind)" [size]="18" /></span>
+            <div class="nsel">
+              <small>Now</small>
+              <label class="zsel">
+                <select (change)="selectZoneById($any($event.target).value)" aria-label="Zone in focus">
+                  @for (z of zones(); track z.zoneId) { <option [value]="z.zoneId" [selected]="z.zoneId === r.zoneId">{{ z.name }}</option> }
+                </select>
+                <sw-icon name="chevron-down" [size]="14" />
+              </label>
+            </div>
+            <div class="nval">
+              <small>{{ compact(r.peopleEstimate) }} / {{ compact(r.capacity) }} people</small>
+              <b [style.color]="color(r.densityPct)">{{ r.densityPct }}%</b>
+            </div>
+          </div>
+          <div class="ruler" [attr.aria-label]="'Density ' + r.densityPct + '%, projected ' + focusProjected() + '%'">
+            <div class="ticks">@for (t of ruler; track t) { <i [class.major]="t % 25 === 0" [class.lit]="t <= r.densityPct"></i> }</div>
+            <span class="proj" [style.left.%]="focusProjected()" title="Projected in 15 min"></span>
+            <span class="knob" [style.left.%]="r.densityPct"></span>
+            <div class="scale"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+          </div>
+        </div>
+        <span class="swap" aria-hidden="true"><sw-icon name="arrow-right" [size]="16" /></span>
+        <div class="next">
+          <div class="nrow">
+            <span class="ico"><sw-icon [name]="trendIcon(r.trend)" [size]="16" /></span>
+            <div class="nsel"><small>In 15 min</small><b>{{ levelLabel[focusForecast()?.projectedLevel ?? r.level] }}</b></div>
+            <div class="nval">
+              <small>{{ r.activeReports }} report{{ r.activeReports === 1 ? '' : 's' }} · {{ r.openHelp }} help</small>
+              <b [style.color]="color(focusProjected())">{{ focusProjected() }}%</b>
+            </div>
+          </div>
+          @if (selectedZone()) { <button class="btn ghost sm clear" (click)="selectZone(null)"><sw-icon name="x" [size]="13" /> Back to highest risk</button> }
+          @else { <p class="hint">Highest projected risk · pick a zone on the map or the chart</p> }
+        </div>
+      } @else {
+        <div class="skeleton" style="height: 220px"></div>
+      }
+    </section>
+
+    <!-- 4 · Live map -->
+    <section class="panel card mapc">
+      <div class="card-head">
+        <h2><sw-icon name="map" [size]="16" /> Live map</h2>
+        <div class="legend">
+          <span><i style="background: var(--sw-green)"></i>Free {{ levelCounts().LOW }}</span>
+          <span><i style="background: var(--sw-yellow)"></i>Busy {{ levelCounts().MEDIUM }}</span>
+          <span><i style="background: var(--sw-red)"></i>Very busy {{ levelCounts().HIGH }}</span>
+        </div>
+        <button class="btn round sm" (click)="selectZone(null)" title="Recenter map" aria-label="Recenter map"><sw-icon name="crosshair" [size]="15" /></button>
+      </div>
+      <div class="map-wrap" #mapCard>
+        @if (store.bundle(); as bundle) {
+          <sw-festival-map [bundle]="bundle" [crowd]="store.crowd()" [attention]="store.attention()" [pins]="pins()"
+            [selectedZoneId]="selectedZone()?.id ?? null" [pitch]="48"
+            (zoneSelected)="selectZone($event)" (pinSelected)="openPin($event)" />
+          <div class="map-over glass"><sw-crowd-legend [simulated]="store.overview()?.crowdSource === 'SIMULATED'" /></div>
+          <div class="map-keys glass">
+            <span><i class="pin r"></i> Report</span><span><i class="pin h"></i> Help request</span><span><i class="flag"></i> AI attention</span>
+          </div>
+        } @else { <div class="skeleton fill"></div> }
+      </div>
+    </section>
+
+    <!-- 5 · Crowd share by zone (tilted polar pie) -->
+    <section class="panel card piec">
+      <div class="card-head">
+        <h2><sw-icon name="layers" [size]="16" /> Crowd share by zone</h2>
+      </div>
+      @if (zones().length) {
+        <sw-zone-pie [zones]="zones()" [selected]="selectedZone()?.id ?? null" (pick)="selectZoneById($event)" />
+      } @else {
+        <div class="skeleton" style="height: 280px"></div>
+      }
+    </section>
+
+    <!-- 6 · Incoming signals (hatched band) -->
+    <section class="panel card act">
+      <div class="card-head">
+        <h2><sw-icon name="activity" [size]="16" /> Incoming signals</h2>
+        <label class="pill-select">
+          <select (change)="windowHours.set(+$any($event.target).value)" aria-label="Time window">
+            @for (h of [3, 6, 12, 24]; track h) { <option [value]="h" [selected]="h === windowHours()">Last {{ h }} h</option> }
+          </select>
+          <sw-icon name="chevron-down" [size]="14" />
+        </label>
+      </div>
+      <div class="legend big-legend">
+        <span><i style="background: var(--sw-lime)"></i>Reports <b>{{ signalShare().rPct }}%</b></span>
+        <span><i style="background: var(--sw-coral)"></i>Help requests <b>{{ signalShare().hPct }}%</b></span>
+        <span class="faint">{{ signalShare().reports + signalShare().help }} in total</span>
+      </div>
+      @if (analytics(); as a) {
+        <sw-activity-chart [reports]="a.reports" [help]="a.help" [height]="230" />
+      } @else {
+        <div class="skeleton" style="height: 230px"></div>
+      }
+    </section>
+
+    <!-- 7 · Signals: AI insights / live feed -->
+    <section class="panel card sig">
+      <div class="card-head">
+        <h2><sw-icon name="sparkles" [size]="16" /> Signals</h2>
+        <div class="seg" role="tablist" aria-label="Signals">
+          <button role="tab" [class.on]="signalsTab() === 'ai'" (click)="signalsTab.set('ai')">AI · {{ store.openInsights().length }}</button>
+          <button role="tab" [class.on]="signalsTab() === 'feed'" (click)="signalsTab.set('feed')">
+            <span class="dot" [class.pulse]="store.connection() === 'online'" [style.color]="store.connection() === 'online' ? 'var(--sw-green)' : 'var(--sw-text-3)'"></span> Live
+          </button>
+        </div>
+      </div>
+      @if (signalsTab() === 'ai') {
+        <div class="ins-list scroll-thin">
+          @for (i of store.openInsights(); track i.id) { <sw-insight-card [insight]="i" /> }
+          @empty { <div class="empty"><sw-icon name="circle-check" [size]="24" /><p class="title">Nothing needs attention</p><p>AI watches reports, help requests and crowd trends. Suggestions only, humans decide.</p></div> }
+        </div>
+      } @else {
+        <ol class="feed scroll-thin">
+          @for (f of store.feed(); track f.id) {
+            <li [class]="'k-' + f.kind">
+              <span class="fi"><sw-icon [name]="feedIcon(f.kind)" [size]="14" /></span>
+              <div>
+                @if (f.link) { <a [routerLink]="f.link"><b>{{ f.title }}</b></a> } @else { <b>{{ f.title }}</b> }
+                <p>{{ f.detail }}</p>
+              </div>
+              <time class="faint">{{ f.at | ago }}</time>
+            </li>
+          } @empty { <li class="empty">No activity yet.</li> }
+        </ol>
+      }
+    </section>
+
+    <!-- 8 · Incident log (the "History" table) -->
+    <section class="panel card log">
+      <div class="card-head">
+        <h2><sw-icon name="history" [size]="16" /> Incident log</h2>
+        <div class="seg" role="tablist" aria-label="Time window">
+          @for (w of windows; track w[0]) { <button role="tab" [class.on]="logWindow() === w[0]" (click)="setLogWindow(w[0])">{{ w[1] }}</button> }
+        </div>
+        <div class="pager">
+          <a class="btn round sm" routerLink="/incidents" title="All incidents" aria-label="All incidents"><sw-icon name="maximize" [size]="14" /></a>
+          <span class="faint">{{ logRows().from }} – {{ logRows().to }} of {{ logRows().total }}</span>
+          <button class="btn ghost round sm" (click)="pageBy(-1)" [disabled]="logRows().from <= 1" aria-label="Previous page"><sw-icon name="chevron-left" [size]="16" /></button>
+          <button class="btn ghost round sm" (click)="pageBy(1)" [disabled]="logRows().to >= logRows().total" aria-label="Next page"><sw-icon name="chevron-right" [size]="16" /></button>
+        </div>
+      </div>
+      @if (logReports() === null) {
+        @for (i of [1,2,3]; track i) { <div class="skeleton row-sk"></div> }
+      } @else {
+        <div class="tscroll">
+          <table class="table">
+            <thead><tr><th>Time</th><th>Report</th><th>Zone</th><th>Priority</th><th>AI</th><th>Status</th><th>Assignee</th><th class="num">Action</th></tr></thead>
+            <tbody>
+              @for (r of logRows().rows; track r.id) {
+                <tr>
+                  <td class="t"><b>{{ clock(r.createdAt) }}</b><small class="faint">{{ r.createdAt | ago }}</small></td>
+                  <td class="rep"><b>{{ r.categoryLabel }}</b>@if (r.duplicateCount > 0) { <span class="chip violet sm">+{{ r.duplicateCount }}</span> }<small>{{ r.description || 'No description' }}</small></td>
+                  <td>{{ r.zoneName ?? '—' }}</td>
+                  <td><span [class]="'prio ' + r.effectivePriority">{{ r.effectivePriority.charAt(0) + r.effectivePriority.slice(1).toLowerCase() }}</span></td>
+                  <td>
+                    @switch (r.ai.status) {
+                      @case ('PENDING') { <span class="faint">analyzing…</span> }
+                      @case ('FAILED') { <span class="faint">—</span> }
+                      @default { <span class="aiv" [title]="r.ai.reasoning ?? ''"><sw-icon name="sparkles" [size]="12" /> {{ r.ai.confidence != null ? (r.ai.confidence * 100).toFixed(0) + '%' : '—' }}</span> }
+                    }
+                  </td>
+                  <td><span class="chip sm" [class.yellow]="r.status === 'OPEN'" [class.lime]="r.status === 'IN_PROGRESS'" [class.green]="r.status === 'RESOLVED'">{{ statusLabel[r.status] }}</span></td>
+                  <td>{{ r.assignee?.name ?? '—' }}</td>
+                  <td class="num acts">
+                    <button class="btn round sm" (click)="locate(r)" [disabled]="!r.zoneId" title="Show zone on the map" aria-label="Show zone on the map"><sw-icon name="crosshair" [size]="14" /></button>
+                    <a class="btn round sm" [routerLink]="['/incidents', r.id]" title="Open incident" aria-label="Open incident"><sw-icon name="arrow-up-right" [size]="14" /></a>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="none">No reports in this window.</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
       }
-    </aside>
-  </section>
-
-  <!-- AI + activity + forecast -->
-  <section class="bottom">
-    <div class="panel card">
-      <div class="card-head"><h2><sw-icon name="sparkles" [size]="16" /> AI insights</h2><span class="sub">suggestions · humans decide</span></div>
-      <div class="ins-list scroll-thin">
-        @for (i of store.openInsights(); track i.id) { <sw-insight-card [insight]="i" /> }
-        @empty { <div class="empty"><sw-icon name="circle-check" [size]="24" /><p class="title">Nothing needs attention</p><p>AI watches reports, help requests and crowd trends.</p></div> }
-      </div>
-    </div>
-
-    <div class="panel card">
-      <div class="card-head"><h2><sw-icon name="activity" [size]="16" /> Live activity</h2>
-        <span class="sub"><span class="dot" [class.pulse]="store.connection() === 'online'" [style.color]="store.connection() === 'online' ? 'var(--sw-green)' : 'var(--sw-text-3)'"></span></span></div>
-      <ol class="feed scroll-thin">
-        @for (f of store.feed(); track f.id) {
-          <li [class]="'k-' + f.kind">
-            <span class="fi"><sw-icon [name]="feedIcon(f.kind)" [size]="14" /></span>
-            <div>
-              @if (f.link) { <a [routerLink]="f.link"><b>{{ f.title }}</b></a> } @else { <b>{{ f.title }}</b> }
-              <p>{{ f.detail }}</p>
-            </div>
-            <time class="faint">{{ f.at | ago }}</time>
-          </li>
-        } @empty { <li class="empty">No activity yet.</li> }
-      </ol>
-    </div>
-
-    <div class="panel card">
-      <div class="card-head"><h2><sw-icon name="gauge" [size]="16" /> Crowd forecast</h2><span class="sub">next 15 min · trend model</span></div>
-      @for (f of risky(); track f.zoneId) {
-        <button class="fc" (click)="selectZoneById(f.zoneId)">
-          <div class="fc-top"><b>{{ f.zoneName }}</b><span class="mono">{{ f.densityPct }}% → <b [style.color]="color(f.projectedPct)">{{ f.projectedPct }}%</b></span></div>
-          <div class="fc-bar">
-            <i class="now" [style.width.%]="f.densityPct" [style.background]="color(f.densityPct)"></i>
-            <i class="proj" [style.left.%]="f.densityPct" [style.width.%]="f.projectedPct > f.densityPct ? f.projectedPct - f.densityPct : 0" [style.border-color]="color(f.projectedPct)"></i>
-          </div>
-          <small class="faint">{{ f.slopePerMin > 0 ? '+' : '' }}{{ f.slopePerMin }} pts/min · risk {{ f.riskScore }}</small>
-        </button>
-      } @empty { <div class="empty"><p>Collecting crowd history…</p></div> }
-      <p class="disclaimer">Linear projection of the simulated sensor feed. A planning aid, not a guarantee.</p>
-    </div>
-  </section>
+    </section>
+  </div>
 </div>

@@ -61,14 +61,14 @@ import { FestivalStore } from '../core/festival.store';
   styles: [`
     .hd { display: flex; justify-content: space-between; align-items: flex-end; } .hd h1 { font-size: 26px; margin-top: 4px; }
     .h { font-size: 15px; margin: 20px 0 10px; color: var(--sw-text-2); }
-    .alert { display: flex; gap: 12px; padding: 13px; border-radius: 16px; margin-bottom: 8px; background: rgba(46,230,255,.07); border: 1px solid rgba(46,230,255,.25); }
+    .alert { display: flex; gap: 12px; padding: 13px; border-radius: 20px; margin-bottom: 8px; background: rgba(214, 243, 60, .07); border: 1px solid rgba(214, 243, 60, .25); }
     .alert.warn { background: rgba(255,201,61,.08); border-color: rgba(255,201,61,.3); } .alert.crit { background: rgba(255,77,109,.1); border-color: rgba(255,77,109,.4); }
     .alert p { color: var(--sw-text-2); font-size: 13.5px; margin: 2px 0; } .alert small { font-size: 12px; }
     .row { display: flex; gap: 12px; align-items: center; padding: 12px; margin-bottom: 8px; width: 100%; text-align: left; }
-    .n { cursor: pointer; } .n.unread { border-color: rgba(46,230,255,.3); }
+    .n { cursor: pointer; } .n.unread { border-color: rgba(214, 243, 60, .3); }
     .grow { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .grow small { font-size: 12.5px; color: var(--sw-text-2); }
     .grow small.faint { color: var(--sw-text-3); } .note { color: #7ff0c2 !important; }
-    .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: rgba(46,230,255,.1); color: var(--sw-cyan); }
+    .ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(214, 243, 60, .1); color: var(--sw-cyan); }
     .ic.red { background: rgba(255,77,109,.12); color: #ff8ca1; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

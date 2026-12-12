@@ -50,15 +50,15 @@ import { ApiService, IconComponent, MyReport, RealtimeService, STATUS_LABEL, Tim
     .card { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
     .row1 { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
     .where { display: flex; gap: 6px; align-items: center; color: var(--sw-text-2); }
-    .desc { font-size: 15px; } .photo { width: 100%; border-radius: 12px; max-height: 240px; object-fit: cover; }
+    .desc { font-size: 15px; } .photo { width: 100%; border-radius: 16px; max-height: 240px; object-fit: cover; }
     .h { font-size: 16px; margin: 22px 0 12px; }
     .timeline { list-style: none; padding: 0; margin: 0; }
     .timeline li { display: flex; gap: 12px; position: relative; padding-bottom: 18px; }
     .timeline li::before { content: ''; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; background: var(--sw-surface-3); }
     .timeline li:last-child::before { display: none; }
     .timeline .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--sw-surface-3); margin-top: 4px; flex: none; }
-    .timeline li:first-child .dot { background: var(--sw-cyan); box-shadow: 0 0 0 4px rgba(46,230,255,.2); }
-    .timeline li.pub p { background: rgba(46,230,255,.08); border: 1px solid rgba(46,230,255,.25); padding: 9px 11px; border-radius: 12px; }
+    .timeline li:first-child .dot { background: var(--sw-cyan); box-shadow: 0 0 0 4px rgba(214, 243, 60, .2); }
+    .timeline li.pub p { background: rgba(214, 243, 60, .08); border: 1px solid rgba(214, 243, 60, .25); padding: 9px 11px; border-radius: 16px; }
     .timeline small { font-size: 12px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

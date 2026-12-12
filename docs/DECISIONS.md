@@ -34,10 +34,10 @@ Short records of what we chose, why, and what we gave up.
 **Why:** one framework and one shared library (`projects/shared`: design system, API client, auth, realtime, map) for both apps, so changes land once. Angular's strict templates and DI suit a security-sensitive app: built-in XSS sanitization, and `HttpClient` interceptors for token handling. Ionic gives native-feeling mobile UI (tabs, sheets, gestures) and can be wrapped with Capacitor into App Store / Play builds without a rewrite.
 **Not chosen:** React Native or Flutter (two codebases or a second language for the dashboard).
 
-## 7. MapLibre GL for the map
+## 7. three.js for the map
 
-**Why:** open source (no per-load fees, no API key in the browser, which is a spec rule), WebGL rendering for a smooth heatmap and 3D extruded zones, and a fully self-hosted style and worker, so the CSP stays `'self'`. The festival map (stages, gates, facilities, paths) is our own GeoJSON.
-**Not chosen:** Google Maps or Mapbox (keys in the frontend, usage billing, third-party origins in the CSP); Leaflet (no WebGL heatmap or 3D extrusion).
+**Why:** a festival is a small, known area, so we render it as a real 3D scene instead of map tiles: OpenStreetMap buildings, roads, trees and sea from our own basemap file, plus stages, crowd and heatmap. It looks like the place, it is colourful, it animates (LED walls, light beams, a moving crowd) and it needs no tile server, no API key in the browser (a spec rule) and no third-party origin, so the CSP stays `'self'`. three.js is open source and loaded only by pages that show a map.
+**Not chosen:** Google Maps or Mapbox (keys in the frontend, usage billing, third-party origins in the CSP); MapLibre GL (the first version: flat and grey for a small site, and a worker to self-host); Leaflet (no WebGL).
 
 ## 8. JWT access token + rotating refresh cookie
 

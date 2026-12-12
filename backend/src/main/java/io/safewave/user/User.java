@@ -39,6 +39,13 @@ public class User {
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
+    /** Sign in with Apple / Google: provider (GOOGLE, APPLE) and its stable subject id. */
+    @Column(name = "oauth_provider")
+    private String oauthProvider;
+
+    @Column(name = "oauth_subject")
+    private String oauthSubject;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

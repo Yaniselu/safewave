@@ -3,59 +3,89 @@
 @use 'map-markers';
 
 html, body { height: 100%; }
-body {
-  background:
-    radial-gradient(1400px 700px at 85% -20%, rgba(61, 123, 255, 0.07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(46, 230, 255, 0.05), transparent 60%), var(--sw-bg);
-}
 
 // Page scaffolding shared by every control page.
-.page { padding: 26px 30px 48px; max-width: 1560px; margin: 0 auto; }
+.page { padding: 6px 0 40px; max-width: 1560px; margin: 0 auto; }
 .page-title {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap;
-  h1 { font-size: 26px; letter-spacing: -0.02em; margin-top: 4px; }
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap;
+  h1 { font-size: 28px; font-weight: 520; letter-spacing: -0.025em; margin-top: 2px; }
   p { color: var(--sw-text-2); margin-top: 4px; font-size: 14px; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 }
-.card { padding: 18px; }
+.card { padding: 20px; }
 .card-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;
-  h2 { font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px;
+  h2 { font-size: 17px; font-weight: 540; display: flex; align-items: center; gap: 10px; letter-spacing: -0.01em; }
   .sub { font-size: 12.5px; color: var(--sw-text-3); }
+}
+// The round icon in front of a card title (like the reference's card headers).
+.card-head h2 > sw-icon:first-child {
+  width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center;
+  background: var(--sw-surface-3); color: var(--sw-text);
 }
 .grid { display: grid; gap: 16px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13.5px; dt { color: var(--sw-text-3); } dd { margin: 0; } }
 
-// Tables
-.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.table th { text-align: left; font-weight: 550; color: var(--sw-text-3); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 12px; border-bottom: 1px solid var(--sw-line); position: sticky; top: 0; background: var(--sw-surface); z-index: 1; }
-.table td { padding: 11px 12px; border-bottom: 1px solid var(--sw-line); vertical-align: middle; }
-.table tr.clickable { cursor: pointer; transition: background 0.12s; }
-.table tr.clickable:hover { background: rgba(255, 255, 255, 0.025); }
-.table tr.selected { background: rgba(46, 230, 255, 0.06); box-shadow: inset 2px 0 0 var(--sw-cyan); }
+// Tables: a muted header row, then every row is its own rounded glass pill.
+.table { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-size: 13.5px; margin-top: -8px; }
+.table th {
+  text-align: left; font-weight: 500; color: var(--sw-text-3); font-size: 12px; padding: 10px 14px 4px;
+  position: sticky; top: 0; z-index: 1; background: transparent;
+}
+.table td { padding: 12px 14px; background: var(--sw-surface); border-top: 1px solid var(--sw-line); border-bottom: 1px solid var(--sw-line); vertical-align: middle; transition: background 0.15s; }
+.table td:first-child { border-left: 1px solid var(--sw-line); border-radius: 18px 0 0 18px; }
+.table td:last-child { border-right: 1px solid var(--sw-line); border-radius: 0 18px 18px 0; }
+.table tr.clickable { cursor: pointer; }
+.table tr.clickable:hover td { background: var(--sw-surface-2); }
+.table tr.selected td { background: rgba(var(--sw-lime-rgb), 0.1); border-color: rgba(var(--sw-lime-rgb), 0.35); }
 .table .num { text-align: right; }
 
-// Segmented filter control
-.seg { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--sw-bg-2); border: 1px solid var(--sw-line); gap: 2px; }
-.seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--sw-text-2); font: 550 13px var(--sw-font); cursor: pointer; }
-.seg button.on { background: var(--sw-surface-3); color: var(--sw-text); }
 select.input, input.input, textarea.input {
-  background: var(--sw-bg-2); border: 1px solid var(--sw-line-strong); color: var(--sw-text); border-radius: 10px; padding: 8px 11px; font: inherit; font-size: 13.5px;
-  &:focus { outline: none; border-color: rgba(46, 230, 255, 0.6); box-shadow: 0 0 0 3px rgba(46, 230, 255, 0.12); }
+  background: var(--sw-bg-2); border: 1px solid var(--sw-line-strong); color: var(--sw-text); border-radius: 14px; padding: 9px 13px; font: inherit; font-size: 13.5px;
+  &:focus { outline: none; border-color: rgba(var(--sw-lime-rgb), 0.6); box-shadow: 0 0 0 3px rgba(var(--sw-lime-rgb), 0.12); }
 }
-select.input { height: 36px; padding: 0 10px; }
+select.input { height: 38px; padding: 0 12px; border-radius: var(--sw-radius-pill); }
+select.input option { background: var(--sw-solid); color: var(--sw-text); }
 
 // "AI suggestion" surface: always labelled, always distinguishable from human decisions.
 .ai-box {
-  border: 1px solid rgba(167, 139, 250, 0.28); background: linear-gradient(180deg, rgba(167, 139, 250, 0.08), rgba(167, 139, 250, 0.02));
-  border-radius: var(--sw-radius); padding: 14px 16px;
-  .ai-label { display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 var(--sw-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: #cdbdff; }
+  border: 1px solid rgba(167, 139, 250, 0.3); background: linear-gradient(180deg, rgba(167, 139, 250, 0.12), rgba(167, 139, 250, 0.04));
+  -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur);
+  border-radius: var(--sw-radius); padding: 16px 18px;
+  .ai-label { display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 var(--sw-font); letter-spacing: 0.06em; text-transform: uppercase; color: #d6c9ff; }
 }
 .prio { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
-.prio::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
-.prio.LOW { color: #7ff0c2; } .prio.MEDIUM { color: #ffdd85; } .prio.HIGH { color: #ffad7a; } .prio.CRITICAL { color: #ff8ca1; }
+.prio::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.prio.LOW { color: #8ff0c4; } .prio.MEDIUM { color: #ffe08f; } .prio.HIGH { color: #ffb685; } .prio.CRITICAL { color: #ff9cad; }
 
-@media (max-width: 900px) { .page { padding: 18px 16px 40px; } }
+@media (max-width: 900px) { .page { padding: 4px 0 40px; } }
 
 // Desktop: toasts sit bottom-right so they never cover the header or page actions.
 sw-toasts { left: auto !important; right: 20px !important; top: auto !important; bottom: 20px !important; transform: none !important; width: 380px !important; }
+
+// ───────────────────────────────────────────── motion
+// Every page eases in; its first-level blocks follow in a short stagger.
+.page { animation: sw-fade .35s ease both; }
+.page > :not(.skeleton) { animation: sw-rise .55s var(--sw-ease) both; }
+@for $i from 1 through 8 { .page > :nth-child(#{$i}) { animation-delay: #{($i - 1) * 55}ms; } }
+// Stat tiles and cards inside a grid cascade in.
+.stats > :not(.skeleton), .grid > .panel:not(.skeleton), .org > .panel { animation: sw-rise .6s var(--sw-ease) both; }
+@for $i from 1 through 8 { .stats > :nth-child(#{$i}):not(.skeleton), .grid > .panel:nth-child(#{$i}):not(.skeleton) { animation-delay: #{120 + ($i - 1) * 60}ms; } }
+// Interactive cards lift slightly under the pointer.
+@media (hover: hover) {
+  .panel.card, .panel.stat, a.panel, a.stat { transition: transform .25s var(--sw-ease), box-shadow .25s var(--sw-ease), border-color .25s; }
+  .panel.card:hover, .panel.stat:hover, a.panel:hover, a.stat:hover { transform: translateY(-2px); box-shadow: 0 22px 50px -30px rgba(0, 0, 0, .9); border-color: var(--sw-line-strong); }
+}
+.btn.primary { position: relative; overflow: hidden; }
+.btn.primary::after { content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); }
+@media (hover: hover) { .btn.primary:hover:not(:disabled)::after { animation: sw-sheen .9s var(--sw-ease); } }
+
+// Phones: page actions never push the page wider than the screen.
+@media (max-width: 640px) {
+  .page-title { align-items: stretch; h1 { font-size: 24px; } }
+  .page-title .actions { width: 100%; }
+  .page-title .actions .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  .page-title .actions .seg::-webkit-scrollbar { display: none; }
+  .page-title .actions .seg button { flex: none; }
+}

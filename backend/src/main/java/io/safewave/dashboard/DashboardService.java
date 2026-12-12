@@ -1,5 +1,10 @@
 package io.safewave.dashboard;
 
+import io.safewave.team.TeamKind;
+import java.util.Set;
+import java.time.Duration;
+import io.safewave.ticket.FestivalTicketRepository;
+import io.safewave.ticket.TicketService;
 import io.safewave.ai.*;
 import io.safewave.alert.Alert;
 import io.safewave.alert.AlertRepository;
@@ -41,10 +46,15 @@ public class DashboardService {
     private final InterventionRepository interventions;
     private final CrowdService crowd;
     private final ZoneDirectory zones;
+    private final TicketService tickets;
+    private final FestivalTicketRepository ticketRepo;
 
     public DashboardService(AccessService access, ReportRepository reports, ReportEventRepository reportEvents,
                             HelpRequestRepository help, AlertRepository alerts, AiInsightRepository insights, TeamRepository teams,
-                            TeamMemberRepository members, InterventionRepository interventions, CrowdService crowd, ZoneDirectory zones) {
+                            TeamMemberRepository members, InterventionRepository interventions, CrowdService crowd, ZoneDirectory zones,
+                            TicketService tickets, FestivalTicketRepository ticketRepo) {
+        this.tickets = tickets;
+        this.ticketRepo = ticketRepo;
         this.access = access;
         this.reports = reports;
         this.reportEvents = reportEvents;
@@ -82,8 +92,13 @@ public class DashboardService {
 
     public record AiStats(long analyzed, long fallback, long agreed, long reclassified, long duplicates, long insightsLast24h, Double avgConfidence) {}
 
+    /** Organiser view: ticket verification, who participants call, and how fast help arrives. */
+    public record Organizer(long ticketsTotal, long ticketsVerified, Map<String, Long> helpByTeam, long helpResolved,
+                            Long avgHelpResolutionMin, long helpWaitingOver10Min, long helpFromVerified) {}
+
     public record Analytics(int hours, List<Bucket> reports, List<Bucket> help, List<ZoneTrend> crowd,
-                            List<CategoryResolution> resolution, List<ZoneCount> zoneRanking, List<TeamLoad> teams, AiStats ai) {}
+                            List<CategoryResolution> resolution, List<ZoneCount> zoneRanking, List<TeamLoad> teams, AiStats ai,
+                            Organizer organizer) {}
 
     @Transactional(readOnly = true)
     public Overview overview(AuthUser user, UUID festivalId) {
@@ -195,7 +210,8 @@ public class DashboardService {
         rs.forEach(r -> rb.computeIfAbsent(floor(r.getCreatedAt(), bucket), k -> new LinkedHashMap<>())
                 .merge((r.getAiCategory() != null ? r.getAiCategory() : r.getCategory()).name(), 1L, Long::sum));
         TreeMap<Long, Map<String, Long>> hb = emptyBuckets(since, now, bucket);
-        help.findByFestivalSince(festivalId, since).forEach(h -> hb.computeIfAbsent(floor(h.getCreatedAt(), bucket), k -> new LinkedHashMap<>())
+        List<HelpRequest> hs = help.findByFestivalSince(festivalId, since);
+        hs.forEach(h -> hb.computeIfAbsent(floor(h.getCreatedAt(), bucket), k -> new LinkedHashMap<>())
                 .merge(h.getKind().name(), 1L, Long::sum));
 
         Map<UUID, Zone> zmap = zones.map(festivalId);
@@ -230,7 +246,19 @@ public class DashboardService {
                 insights.countByFestivalIdAndCreatedAtAfter(festivalId, now.minus(24, ChronoUnit.HOURS)),
                 conf == null ? null : Math.round(conf * 100) / 100.0);
 
-        return new Analytics(hours, toBuckets(rb), toBuckets(hb), trends, resolution, ranking, loads, ai);
+        Map<String, Long> byTeamWanted = new LinkedHashMap<>();
+        for (TeamKind k : List.of(TeamKind.MEDICAL, TeamKind.SECURITY, TeamKind.OPERATIONS, TeamKind.INFO)) byTeamWanted.put(k.name(), 0L);
+        hs.forEach(h -> byTeamWanted.merge(h.getRequestedTeam() != null ? h.getRequestedTeam().name() : TeamKind.INFO.name(), 1L, Long::sum));
+        List<HelpRequest> resolvedHelp = hs.stream().filter(h -> h.getResolvedAt() != null).toList();
+        Long avgHelp = resolvedHelp.isEmpty() ? null : Math.round(resolvedHelp.stream()
+                .mapToLong(h -> Duration.between(h.getCreatedAt(), h.getResolvedAt()).toSeconds()).average().orElse(0) / 60);
+        long waiting = help.findByFestivalSince(festivalId, now.minus(24, ChronoUnit.HOURS)).stream()
+                .filter(h -> h.getStatus() == HelpStatus.RECEIVED && h.getCreatedAt().isBefore(now.minus(10, ChronoUnit.MINUTES))).count();
+        Set<UUID> verified = tickets.verified(festivalId, hs.stream().map(HelpRequest::getRequesterId).collect(Collectors.toSet()));
+        Organizer organizer = new Organizer(ticketRepo.countByFestivalId(festivalId), ticketRepo.countByFestivalIdAndUserIdIsNotNull(festivalId),
+                byTeamWanted, resolvedHelp.size(), avgHelp, waiting, hs.stream().filter(h -> verified.contains(h.getRequesterId())).count());
+
+        return new Analytics(hours, toBuckets(rb), toBuckets(hb), trends, resolution, ranking, loads, ai, organizer);
     }
 
     private static long floor(Instant t, long bucket) { return t.getEpochSecond() / bucket * bucket; }

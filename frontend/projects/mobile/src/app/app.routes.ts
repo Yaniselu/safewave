@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, festivalGuard, guestGuard } from './core/guards';
+import { authGuard, festivalGuard, guestGuard, staffGuard } from './core/guards';
 
 export const routes: Routes = [
   { path: 'welcome', canActivate: [guestGuard], loadComponent: () => import('./pages/welcome.page').then((m) => m.WelcomePage) },
@@ -14,12 +14,14 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'home' },
       { path: 'home', loadComponent: () => import('./pages/home.page').then((m) => m.HomePage) },
       { path: 'map', loadComponent: () => import('./pages/map.page').then((m) => m.MapPage) },
+      { path: 'tasks', canActivate: [staffGuard], loadComponent: () => import('./pages/tasks.page').then((m) => m.TasksPage) },
       { path: 'inbox', loadComponent: () => import('./pages/inbox.page').then((m) => m.InboxPage) },
       { path: 'profile', loadComponent: () => import('./pages/profile.page').then((m) => m.ProfilePage) },
     ],
   },
   { path: 'report', canActivate: [festivalGuard], loadComponent: () => import('./pages/report.page').then((m) => m.ReportPage) },
   { path: 'reports/:id', canActivate: [festivalGuard], loadComponent: () => import('./pages/report-detail.page').then((m) => m.ReportDetailPage) },
+  { path: 'ticket', canActivate: [festivalGuard], loadComponent: () => import('./pages/ticket.page').then((m) => m.TicketPage) },
   { path: 'help', canActivate: [festivalGuard], loadComponent: () => import('./pages/help.page').then((m) => m.HelpPage) },
   { path: 'emergency', canActivate: [festivalGuard], loadComponent: () => import('./pages/emergency.page').then((m) => m.EmergencyPage) },
   { path: 'lost-found', canActivate: [festivalGuard], loadComponent: () => import('./pages/lost-found.page').then((m) => m.LostFoundPage) },

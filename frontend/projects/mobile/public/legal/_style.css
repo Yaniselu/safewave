@@ -1,0 +1,6 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #111214; color: #e9eae4; font: 15px/1.6 -apple-system, system-ui, 'Segoe UI', sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: max(env(safe-area-inset-top), 28px) 22px 60px; }
+h1 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 6px; color: #d6f33c; }
+p, li { color: #c3c5bd; } .muted { color: #8a8c86; font-size: 13px; } a { color: #d6f33c; }
+.todo { border: 1px dashed #ffc93d; color: #ffd97a; padding: 10px 12px; border-radius: 12px; font-size: 13px; }

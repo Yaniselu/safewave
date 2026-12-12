@@ -28,7 +28,7 @@ export interface HBarRow { key: string; label: string; value: number | null; not
     .track { height: 14px; position: relative; }
     .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; min-width: 2px; }
     .val { text-align: right; color: var(--sw-text); font-size: 12.5px; }
-    .tip { position: absolute; right: 70px; top: -30px; background: var(--sw-surface-3); border: 1px solid var(--sw-line-strong); border-radius: 8px; padding: 5px 8px; font-size: 12px; white-space: nowrap; z-index: 2; pointer-events: none; }
+    .tip { position: absolute; right: 70px; top: -30px; background: rgba(26, 27, 29, .94); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); border-radius: 12px; padding: 5px 8px; font-size: 12px; white-space: nowrap; z-index: 2; pointer-events: none; }
     .empty { color: var(--sw-text-3); font-size: 13px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

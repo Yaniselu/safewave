@@ -38,15 +38,17 @@ export interface StackBucket { at: string; counts: Record<string, number>; }
   `,
   styles: [`
     :host { display: block; }
+    svg g.bars path, svg path[fill] { transform-box: fill-box; transform-origin: bottom; animation: bar-up .7s var(--sw-ease) both; }
+    @keyframes bar-up { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
     .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--sw-text-2); margin-bottom: 10px; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; } .legend i { width: 10px; height: 10px; border-radius: 3px; }
     .wrap { position: relative; }
     svg { width: 100%; height: 240px; display: block; overflow: visible; }
-    .grid { stroke: rgba(148,170,210,.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
-    .base { stroke: rgba(148,170,210,.3); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .grid { stroke: rgba(220, 222, 226, .1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .base { stroke: rgba(220, 222, 226, .3); stroke-width: 1; vector-effect: non-scaling-stroke; }
     .ax { fill: var(--sw-text-3); font: 11px var(--sw-font-mono); }
     .hit { fill: transparent; cursor: crosshair; }
-    .tip { position: absolute; top: 0; transform: translateX(12px); background: var(--sw-surface-3); border: 1px solid var(--sw-line-strong); border-radius: 10px; padding: 8px 10px; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 3px; min-width: 150px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 2; }
+    .tip { position: absolute; top: 0; transform: translateX(12px); background: rgba(26, 27, 29, .94); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); border-radius: 14px; padding: 8px 10px; font-size: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 3px; min-width: 150px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 2; }
     .tip.flip { transform: translateX(calc(-100% - 12px)); }
     .tip span { display: flex; align-items: center; gap: 6px; color: var(--sw-text-2); } .tip i { width: 8px; height: 8px; border-radius: 2px; }
     .tip em { margin-left: auto; font-style: normal; font-family: var(--sw-font-mono); color: var(--sw-text); }

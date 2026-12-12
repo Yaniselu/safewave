@@ -32,7 +32,7 @@ server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
   shutdown: graceful
-  # MapLibre ships its worker as an ES module (.mjs); browsers require a JavaScript MIME type for it.
+  # ES modules (.mjs) must be served with a JavaScript MIME type.
   mime-mappings:
     mjs: text/javascript
   error:
@@ -75,6 +75,11 @@ safewave:
     allowed-origins: ${SAFEWAVE_ALLOWED_ORIGINS:}
     login-max-failures: 5
     login-lockout: 5m
+  oauth:
+    # Sign in with Google / Apple. Comma-separated OAuth client ids whose ID tokens are accepted
+    # (iOS bundle id / Services ID for Apple, the OAuth client ids for Google). Empty = that provider is off.
+    google-client-ids: ${SAFEWAVE_GOOGLE_CLIENT_IDS:}
+    apple-client-ids: ${SAFEWAVE_APPLE_CLIENT_IDS:}
   ai:
     # Claude is used when ANTHROPIC_API_KEY is set; otherwise the transparent rule-based engine runs.
     enabled: ${SAFEWAVE_AI_ENABLED:true}

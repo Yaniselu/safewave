@@ -10,8 +10,8 @@
   --ion-background-color: var(--sw-bg);
   --ion-text-color: var(--sw-text);
   --ion-font-family: var(--sw-font);
-  --ion-color-primary: #2ee6ff;
-  --ion-color-primary-contrast: #00141a;
+  --ion-color-primary: #d6f33c;
+  --ion-color-primary-contrast: #151a02;
   --ion-toolbar-background: transparent;
   --ion-item-background: transparent;
   --ion-border-color: var(--sw-line);
@@ -22,32 +22,44 @@
 html, body { height: 100%; }
 .device { position: fixed; inset: 0; }
 @media (min-width: 720px) {
-  body {
-    background:
-      radial-gradient(1200px 600px at 20% -10%, rgba(46, 230, 255, 0.08), transparent 60%),
-      radial-gradient(900px 600px at 110% 110%, rgba(61, 123, 255, 0.1), transparent 60%), #03050a;
-  }
+  .sw-backdrop { filter: brightness(0.7); }
   .device {
     inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    width: 412px; height: min(880px, 94vh); border-radius: 44px; overflow: hidden;
-    border: 1px solid rgba(148, 170, 210, 0.22);
-    box-shadow: 0 0 0 10px #0a0f1a, 0 0 0 11px rgba(148, 170, 210, 0.18), 0 50px 120px -30px rgba(0, 0, 0, 0.9);
+    width: 412px; height: min(880px, 94vh); border-radius: 46px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 0 0 10px rgba(18, 19, 21, 0.85), 0 0 0 11px rgba(255, 255, 255, 0.16), 0 50px 120px -30px rgba(0, 0, 0, 0.9);
   }
-  .device ion-app { border-radius: 44px; }
+  .device ion-app { border-radius: 46px; }
   sw-toasts { position: absolute !important; }
 }
 
-ion-content { --background: var(--sw-bg); }
-ion-modal.sw-sheet {
-  --background: var(--sw-surface);
-  --border-radius: 26px;
-  --handle-background: rgba(148, 170, 210, 0.4);
-  --backdrop-opacity: 0.4;
+// Every screen sits on the defocused festival backdrop; cards on top are frosted glass.
+// The image URL is set at runtime (App) so it resolves against the app's base href.
+ion-content {
+  --background: #0c0c0d var(--sw-backdrop-img, none) center / cover no-repeat;
 }
-.page-pad { padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 110px; }
+
+.page-pad { padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 116px; }
 .page-head {
-  display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 10px;
-  h1 { font-size: 19px; }
-  .back { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--sw-surface-2); border: 1px solid var(--sw-line); cursor: pointer; }
+  display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 10px;
+  h1 { font-size: 20px; font-weight: 560; }
+  .back {
+    width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; cursor: pointer; color: var(--sw-text);
+    background: var(--sw-surface); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong);
+  }
 }
-.section-title { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 2px 10px; h2 { font-size: 16px; } a { font-size: 13px; } }
+.section-title {
+  display: flex; align-items: center; justify-content: space-between; margin: 24px 2px 10px;
+  h2 { font-size: 17px; font-weight: 540; }
+  a { font-size: 13px; color: var(--sw-text-2); padding: 6px 12px; border-radius: 999px; background: var(--sw-surface); border: 1px solid var(--sw-line); }
+}
+
+// ───────────────────────────────────────────── motion
+// Screen content cascades in when a page opens (Ionic handles the page slide itself).
+.page-pad > :not(.skeleton):not([swReveal]):not(.rise), .body > :not(.skeleton):not([swReveal]):not(.rise) { animation: sw-rise .55s var(--sw-ease) both; }
+@for $i from 1 through 10 {
+  .page-pad > :nth-child(#{$i}):not(.rise), .body > :nth-child(#{$i}):not(.rise) { animation-delay: #{($i - 1) * 45}ms; }
+}
+// Tactile press feedback on every tappable card.
+a.panel, button.panel, .act, .zrow { transition: transform .15s var(--sw-ease), background .2s; }
+a.panel:active, button.panel:active, .act:active { transform: scale(.975); }

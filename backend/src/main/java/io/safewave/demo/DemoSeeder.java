@@ -120,6 +120,7 @@ public class DemoSeeder {
             }
             Cast cast = ensureCast(f);
             if (reports.countByFestivalId(f.getId()) == 0) seedHistory(f, cast, false);
+            seedTickets(f);
         });
         zoneDirectory.evict();
     }
@@ -141,6 +142,21 @@ public class DemoSeeder {
             seedHistory(f, cast, true);
         });
         zoneDirectory.evict();
+    }
+
+    /**
+     * Demo ticket codes SW26-DEMO-0001 … SW26-DEMO-0200 (only their hashes are stored), so the
+     * ticket check can be tried end to end. Codes ending in 01–20 are VIP passes.
+     */
+    private void seedTickets(Festival f) {
+        Long existing = jdbc.queryForObject("SELECT count(*) FROM festival_tickets WHERE festival_id = ?", Long.class, f.getId());
+        if (existing != null && existing > 0) return;
+        List<Object[]> rows = new java.util.ArrayList<>();
+        for (int i = 1; i <= 200; i++) {
+            String code = "SW26-DEMO-%04d".formatted(i);
+            rows.add(new Object[]{UUID.randomUUID(), f.getId(), io.safewave.ticket.TicketCodes.hash(f.getId(), code), i <= 20 ? "VIP · 3-day pass" : "General admission · 3-day pass"});
+        }
+        jdbc.batchUpdate("INSERT INTO festival_tickets (id, festival_id, code_hash, ticket_type) VALUES (?, ?, ?, ?)", rows);
     }
 
     // ------------------------------------------------------------------ festival & people
@@ -481,6 +497,7 @@ public class DemoSeeder {
         h.setKind(kind);
         h.setDescription(text);
         h.setPriority(kind == HelpKind.ACCESSIBILITY ? Priority.MEDIUM : Priority.HIGH);
+        h.setRequestedTeam(HelpRequest.defaultTeam(kind));
         h.setDemoData(true);
         h.setCreatedAt(created);
         h.setUpdatedAt(created);

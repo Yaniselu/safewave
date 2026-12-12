@@ -26,8 +26,11 @@ public class AuthController {
     private final RateLimiter limiter;
     private final DemoProperties demo;
     private final DemoAccounts demoAccounts;
+    private final SocialLoginService social;
 
-    public AuthController(AuthService auth, SecurityProperties props, RateLimiter limiter, DemoProperties demo, DemoAccounts demoAccounts) {
+    public AuthController(AuthService auth, SecurityProperties props, RateLimiter limiter, DemoProperties demo, DemoAccounts demoAccounts,
+                          SocialLoginService social) {
+        this.social = social;
         this.auth = auth;
         this.props = props;
         this.limiter = limiter;
@@ -86,6 +89,20 @@ public class AuthController {
         var user = demoAccounts.resolve(req.account()).orElseThrow(() -> ApiException.notFound("Demo account"));
         return withCookie(auth.completeLogin(user, app), app);
     }
+
+    /** Sign in with Apple / Google: the app sends the provider's ID token, verified here. */
+    @PostMapping("/oauth/{provider}")
+    public ResponseEntity<AuthDtos.AuthResponse> social(@RequestHeader(value = CLIENT_HEADER, required = false) String client,
+                                                        @PathVariable String provider, @Valid @RequestBody SocialLoginService.SocialRequest req) {
+        ClientApp app = ClientApp.fromHeader(client);
+        limiter.require("oauth:" + provider, 30, 30);
+        AuthService.SocialIdentity id = social.verify(provider, req.idToken());
+        return withCookie(auth.socialLogin(id, req.displayName(), app), app);
+    }
+
+    /** Which sign-in providers this server accepts, so the app can label the buttons honestly. */
+    @GetMapping("/providers")
+    public SocialLoginService.Providers providers() { return social.providers(); }
 
     private ResponseEntity<AuthDtos.AuthResponse> withCookie(AuthService.Session session, ClientApp app) {
         ResponseCookie cookie = ResponseCookie.from(app.cookieName(), session.refreshToken())
