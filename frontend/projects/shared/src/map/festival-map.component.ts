@@ -4,7 +4,7 @@ import {
 import { LngLat, MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
 import { IconComponent } from '../ui/icon.component';
 import { ICONS } from '../ui/icons';
-import { Basemap, FestivalScene } from './festival-scene';
+import { Basemap, FestivalScene } from './real-map-scene';
 import { VENUE_META } from './venue-meta';
 
 export interface MapPin { id: string; lat: number; lng: number; kind: 'report' | 'help'; priority: Priority; label: string; }
@@ -20,9 +20,9 @@ interface Marker {
 }
 
 /**
- * The festival map, rendered in 3D with three.js (see FestivalScene): real streets and buildings,
- * stages, live crowd zones and an animated crowd. HTML markers for services, labels and pins
- * float above the scene, so they stay crisp and accessible (buttons with labels).
+ * The festival map: a real 1:1 map on MapLibre GL (see FestivalScene in real-map-scene.ts) with
+ * 3D buildings and stages, live crowd zones and a heat layer. HTML markers for services, labels
+ * and pins float above it, so they stay crisp and accessible (buttons with labels).
  */
 @Component({
   selector: 'sw-festival-map',
@@ -46,7 +46,7 @@ interface Marker {
     <div class="attrib">© OpenStreetMap contributors</div>
   `,
   styles: [`
-    :host { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; background: #1d1b2e; isolation: isolate; }
+    :host { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; background: #16181d; isolation: isolate; }
     .map-host { position: absolute; inset: 0; }
     .map-host :is(canvas) { width: 100%; height: 100%; }
     .overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

@@ -183,16 +183,16 @@ export interface VeloStatus { name: string; engine: string; ai: boolean; }
 export interface RewardMission { id: string; title: string; description: string; points: number; icon: string; done: boolean; }
 export interface RewardBadge { id: string; title: string; description: string; icon: string; earnedAt: string | null; }
 export interface BadgeEarned { id: string; title: string; icon: string; }
-export interface WheelSlice { id: string; label: string; kind: 'NOTHING' | 'POINTS' | 'EXTRA_SPIN' | 'STREAK_SHIELD' | 'VOUCHER'; points: number; chance: number; color: string; }
-export interface ShopItem { id: string; kind: 'FRAME' | 'POWER_UP' | 'VOUCHER'; name: string; description: string; cost: number; icon: string; accent: string; held: number; limit: number; }
-export interface Voucher { id: string; item: string; name: string; description: string; icon: string; accent: string; code: string; status: 'ACTIVE' | 'REDEEMED' | 'EXPIRED'; createdAt: string; redeemedAt: string | null; }
+export interface WheelSlice { id: string; label: string; shortLabel: string; kind: 'NOTHING' | 'POINTS' | 'EXTRA_SPIN' | 'VOUCHER'; points: number; chance: number; color: string | null; icon: string; }
+export interface ShopItem { id: string; kind: 'FRAME' | 'POWER_UP' | 'VOUCHER'; group: string; name: string; description: string; where: string; cost: number; icon: string; accent: string; held: number; limit: number; }
+export interface Voucher { id: string; item: string; name: string; description: string; where: string; icon: string; accent: string; code: string; status: 'ACTIVE' | 'REDEEMED' | 'EXPIRED'; createdAt: string; redeemedAt: string | null; }
 export interface LedgerEntry { delta: number; reason: string; detail: string | null; at: string; }
 export interface RewardsState {
   balance: number; max: number; lifetimeEarned: number; streak: number; bestStreak: number; checkedInToday: boolean;
-  freeSpinAvailable: boolean; bonusSpins: number; streakShields: number; nextResetAt: string; equippedFrame: string | null;
+  freeSpinAvailable: boolean; bonusSpins: number; nextResetAt: string; equippedFrame: string | null;
   missions: RewardMission[]; badges: RewardBadge[]; wheel: WheelSlice[]; shop: ShopItem[]; vouchers: Voucher[]; history: LedgerEntry[];
 }
-export interface CheckInResult { streak: number; points: number; credited: number; shieldUsed: boolean; badges: BadgeEarned[]; state: RewardsState; }
+export interface CheckInResult { streak: number; points: number; credited: number; badges: BadgeEarned[]; state: RewardsState; }
 export interface SpinResult { index: number; sliceId: string; won: boolean; credited: number; message: string; voucher: Voucher | null; badges: BadgeEarned[]; state: RewardsState; }
 export interface PurchaseResult { item: string; voucher: Voucher | null; badges: BadgeEarned[]; state: RewardsState; }
 export interface RedeemResult { valid: boolean; item: string; holder: string; message: string; redeemedAt: string | null; }

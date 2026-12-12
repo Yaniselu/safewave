@@ -46,6 +46,14 @@ const REASONS: Record<string, string> = {
             <div class="meter" role="progressbar" [attr.aria-valuenow]="st.balance" aria-valuemin="0" [attr.aria-valuemax]="st.max">
               <i [style.width.%]="(st.balance / st.max) * 100" [class.full]="nearCap()"></i>
             </div>
+            @if (goal(); as g) {
+              <button class="goal" (click)="tab.set('shop')">
+                <span class="gi" [style.--a]="g.item.accent"><sw-icon [name]="g.item.icon" [size]="16" /></span>
+                <span class="gt">@if (g.missing > 0) { <b>{{ g.missing }} points to {{ g.item.name }}</b> } @else { <b>You can get {{ g.item.name }} now!</b> }
+                  <small>{{ g.item.where }}</small></span>
+                <span class="gp"><i [style.width.%]="g.pct"></i></span>
+              </button>
+            }
             @if (nearCap()) {
               <p class="warn"><sw-icon name="triangle-alert" [size]="14" /> Your wallet is almost full. Points above {{ st.max }} are lost, so treat yourself in the shop.</p>
             }
@@ -67,7 +75,6 @@ const REASONS: Record<string, string> = {
               </button>
             }
             <div class="perks">
-              <span><sw-icon name="shield-check" [size]="14" /> {{ st.streakShields }} shield{{ st.streakShields === 1 ? '' : 's' }}</span>
               <span><sw-icon name="trophy" [size]="14" /> Best streak {{ st.bestStreak }}</span>
               <span><sw-icon name="gem" [size]="14" /> {{ store.earnedBadges() }}/{{ st.badges.length }} badges</span>
             </div>
@@ -84,11 +91,12 @@ const REASONS: Record<string, string> = {
           @switch (tab()) {
             @case ('wheel') {
               <section class="wheel-box rise">
-                <sw-wheel #wheel [slices]="st.wheel" (stopped)="onStopped()" />
+                <sw-wheel #wheel [slices]="st.wheel" (stopped)="onStopped()" (hubTap)="spin()" />
                 @if (result(); as r) {
                   <div class="result pop-in" [class.win]="r.won" role="status">
-                    <sw-icon [name]="r.won ? 'party-popper' : 'clover'" [size]="20" />
-                    <p>{{ r.message }}</p>
+                    <span class="ri"><sw-icon [name]="r.won ? 'party-popper' : 'waves'" [size]="20" /></span>
+                    <div><b>{{ r.won ? 'You won!' : 'No win this time' }}</b><p>{{ r.message }}</p>
+                      @if (r.voucher) { <button class="btn sm primary" (click)="openVoucher.set(r.voucher)">Show voucher</button> }</div>
                   </div>
                 }
                 <button class="btn primary block lg sheen" (click)="spin()" [disabled]="spinning() || store.spinsLeft() === 0">
@@ -102,7 +110,7 @@ const REASONS: Record<string, string> = {
                 @if (showOdds()) {
                   <ul class="odds panel pop-in">
                     @for (o of st.wheel; track o.id) {
-                      <li><i [style.background]="o.kind === 'NOTHING' ? '#3a3b41' : o.color"></i><span>{{ o.label }}{{ o.kind === 'POINTS' && o.id !== 'jackpot' ? ' points' : '' }}</span><b>{{ o.chance }}%</b></li>
+                      <li><i [style.background]="o.color ?? '#24324a'"></i><span>{{ o.label }}</span><b>{{ o.chance }}%</b></li>
                     }
                     <li class="note">The result is drawn on the server, never in the app. Slices look the same size but have different chances.</li>
                   </ul>
@@ -150,9 +158,26 @@ const REASONS: Record<string, string> = {
                   @for (v of activeVouchers(); track v.id) {
                     <button class="voucher" [style.--a]="v.accent" (click)="openVoucher.set(v)">
                       <span class="ico"><sw-icon [name]="v.icon" [size]="18" /></span>
-                      <span class="t"><b>{{ v.name }}</b><small>Tap to show the code at the stand</small></span>
+                      <span class="t"><b>{{ v.name }}</b><small>{{ v.where }} · tap to show the code</small></span>
                       <code>{{ v.code.slice(0, 4) }}·{{ v.code.slice(4) }}</code>
                     </button>
+                  }
+                }
+
+                @for (group of shopGroups(); track group.title) {
+                  <h3 class="h3">{{ group.title }}</h3>
+                  @for (i of group.items; track i.id) {
+                    <div class="item panel" [style.--a]="i.accent" [class.can]="st.balance >= i.cost && i.held < i.limit">
+                      <span class="ico"><sw-icon [name]="i.icon" [size]="18" /></span>
+                      <span class="t"><b>{{ i.name }}</b><small>{{ i.description }}</small>
+                        <small class="where"><sw-icon name="map-pin" [size]="11" /> {{ i.where }}</small>
+                        @if (i.held) { <small class="held">You have {{ i.held }}{{ i.limit > 1 ? ' of ' + i.limit : '' }}</small> }</span>
+                      <button class="btn sm price" [class.primary]="st.balance >= i.cost && i.held < i.limit" (click)="buy(i)"
+                              [disabled]="busy() || st.balance < i.cost || i.held >= i.limit"
+                              [attr.aria-label]="'Get ' + i.name + ' for ' + i.cost + ' points'">
+                        <sw-icon name="coins" [size]="13" /> {{ i.cost }}
+                      </button>
+                    </div>
                   }
                 }
 
@@ -175,21 +200,6 @@ const REASONS: Record<string, string> = {
                   }
                 </div>
 
-                @for (group of shopGroups(); track group.title) {
-                  <h3 class="h3">{{ group.title }}</h3>
-                  @for (i of group.items; track i.id) {
-                    <div class="item panel" [style.--a]="i.accent">
-                      <span class="ico"><sw-icon [name]="i.icon" [size]="18" /></span>
-                      <span class="t"><b>{{ i.name }}</b><small>{{ i.description }}</small>
-                        @if (i.held) { <small class="held">You have {{ i.held }}{{ i.limit > 1 ? ' of ' + i.limit : '' }}</small> }</span>
-                      <button class="btn sm" [class.primary]="st.balance >= i.cost && i.held < i.limit" (click)="buy(i)"
-                              [disabled]="busy() || st.balance < i.cost || i.held >= i.limit"
-                              [attr.aria-label]="'Buy ' + i.name + ' for ' + i.cost + ' points'">
-                        <sw-icon name="coins" [size]="13" /> {{ i.cost }}
-                      </button>
-                    </div>
-                  }
-                }
                 <p class="faint small center">Vouchers are single-use and checked by festival staff. Points have no cash value.</p>
               </section>
             }
@@ -205,6 +215,7 @@ const REASONS: Record<string, string> = {
           <span class="ico lg"><sw-icon [name]="v.icon" [size]="22" /></span>
           <h2>{{ v.name }}</h2>
           <p class="faint">{{ v.description }}</p>
+          <p class="where-big"><sw-icon name="map-pin" [size]="14" /> {{ v.where }}</p>
           <div class="code">{{ v.code.slice(0, 4) }} {{ v.code.slice(4) }}</div>
           <p class="faint small">Show this code to staff. It works once.</p>
           <button class="btn block lg" (click)="openVoucher.set(null)">Close</button>
@@ -251,6 +262,19 @@ const REASONS: Record<string, string> = {
     .tabs button { position: relative; }
     .tabs .dot { position: absolute; top: 6px; right: 10px; width: 7px; height: 7px; background: var(--sw-red); }
     .wheel-box { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
+    .goal { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; padding: 10px 12px; border-radius: 16px; text-align: left;
+      background: rgba(255,255,255,.04); border: 1px solid var(--sw-line); color: var(--sw-text); font: inherit; cursor: pointer; }
+    .goal .gi { grid-row: span 2; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--a) 22%, transparent); color: var(--a); }
+    .goal .gt { display: grid; gap: 1px; } .goal .gt b { font-size: 13.5px; font-weight: 620; } .goal .gt small { font-size: 11.5px; color: var(--sw-text-3); }
+    .goal .gp { grid-column: 2; height: 5px; border-radius: 99px; background: var(--sw-surface-2); overflow: hidden; }
+    .goal .gp i { display: block; height: 100%; background: var(--sw-lime); border-radius: inherit; transition: width .8s var(--sw-ease); }
+    .result .ri { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--sw-surface-3); flex: none; }
+    .result.win .ri { background: var(--sw-lime); color: #151a02; }
+    .result div { display: grid; gap: 4px; justify-items: start; } .result b { font-size: 15px; }
+    .where { display: inline-flex !important; align-items: center; gap: 4px; color: var(--sw-text-2) !important; }
+    .where-big { display: inline-flex; gap: 6px; align-items: center; color: var(--sw-text); font-weight: 560; }
+    .item.can { border-color: color-mix(in srgb, var(--a) 45%, transparent); }
+    .price { min-width: 74px; }
     .result { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--sw-surface-2); border: 1px solid var(--sw-line); }
     .result p { font-size: 14px; }
     .result.win { background: rgba(var(--sw-lime-rgb), .14); border-color: rgba(var(--sw-lime-rgb), .4); color: var(--sw-lime-2); }
@@ -339,12 +363,24 @@ export class RewardsPage implements OnInit, OnDestroy {
   readonly missionPct = computed(() => { const s = this.s(); return s ? (this.missionsDone() / s.missions.length) * 100 : 0; });
   readonly activeVouchers = computed(() => this.s()?.vouchers.filter((v) => v.status === 'ACTIVE') ?? []);
   readonly frames = computed(() => this.s()?.shop.filter((i) => i.kind === 'FRAME') ?? []);
+  /** Shop sections in server order (Food & drink, Comfort, Experiences, Extras); frames are shown separately. */
   readonly shopGroups = computed(() => {
-    const shop = this.s()?.shop ?? [];
-    return [
-      { title: 'Power-ups', items: shop.filter((i) => i.kind === 'POWER_UP') },
-      { title: 'Festival vouchers', items: shop.filter((i) => i.kind === 'VOUCHER') },
-    ];
+    const groups = new Map<string, ShopItem[]>();
+    for (const i of this.s()?.shop ?? []) {
+      if (i.kind === 'FRAME') continue;
+      groups.set(i.group, [...(groups.get(i.group) ?? []), i]);
+    }
+    return [...groups].map(([title, items]) => ({ title, items }));
+  });
+
+  /** The cheapest voucher not yet affordable (or the best one you can already get): a clear goal. */
+  readonly goal = computed(() => {
+    const s = this.s();
+    if (!s) return null;
+    const v = s.shop.filter((i) => i.kind === 'VOUCHER' && i.held < i.limit).sort((a, b) => a.cost - b.cost);
+    const next = v.find((i) => i.cost > s.balance) ?? v[v.length - 1];
+    if (!next) return null;
+    return { item: next, missing: Math.max(0, next.cost - s.balance), pct: Math.min(100, (s.balance / next.cost) * 100) };
   });
 
   /** A 7-day strip of the current streak window and what each day pays. */
@@ -385,7 +421,7 @@ export class RewardsPage implements OnInit, OnDestroy {
       this.store.set(r.state);
       this.vibrate(30);
       burst(document.querySelector('.wallet') as HTMLElement | null, 26);
-      this.toast.success(r.shieldUsed ? `Streak saved by a shield! Day ${r.streak}` : `Day ${r.streak} streak!`,
+      this.toast.success(`Day ${r.streak} streak!`,
         r.credited < r.points ? `+${r.credited} points (wallet full)` : `+${r.points} points`);
       this.store.announce(r.badges);
     } catch (e) {
@@ -430,7 +466,7 @@ export class RewardsPage implements OnInit, OnDestroy {
       const r = await firstValueFrom(this.api.buyReward(i.id));
       this.store.set(r.state);
       this.vibrate(25);
-      this.toast.success(`${i.name} is yours`, i.kind === 'FRAME' ? 'Now on your profile photo.' : i.kind === 'VOUCHER' ? 'Find it under My vouchers.' : undefined);
+      this.toast.success(`${i.name} is yours`, i.kind === 'FRAME' ? 'Now on your profile photo.' : i.kind === 'VOUCHER' ? `Show the code at ${i.where}.` : undefined);
       if (r.voucher) this.openVoucher.set(r.voucher);
       this.store.announce(r.badges);
     } catch (e) {

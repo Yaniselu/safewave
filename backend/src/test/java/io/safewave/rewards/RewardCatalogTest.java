@@ -60,4 +60,12 @@ class RewardCatalogTest {
         assertTrue(RewardCatalog.Mission.clientReported("CHECK_IN").isEmpty());
         assertTrue(RewardCatalog.Mission.clientReported("nope").isEmpty());
     }
+
+    @Test
+    void everyVoucherPrizeIsARealShopItem() {
+        for (var s : RewardCatalog.WHEEL) {
+            if (s.kind() == RewardCatalog.PrizeKind.VOUCHER) assertTrue(RewardCatalog.item(s.item()).isPresent(), s.id());
+            assertTrue(s.short_().length() <= 7, "fits on the wheel: " + s.id());
+        }
+    }
 }

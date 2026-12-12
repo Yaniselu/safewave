@@ -136,11 +136,15 @@ import {
   Coins,
   PartyPopper,
   Store,
+  Coffee,
+  Citrus,
 } from 'lucide';
 
 type IconNode = [string, Record<string, string | number>][];
 
 export const ICONS: Record<string, IconNode> = {
+  'coffee': Coffee as unknown as IconNode,
+  'citrus': Citrus as unknown as IconNode,
   'flame-kindling': FlameKindling as unknown as IconNode,
   'trophy': Trophy as unknown as IconNode,
   'rotate-cw': RotateCw as unknown as IconNode,

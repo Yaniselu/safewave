@@ -77,17 +77,8 @@ public class RewardService {
         LocalDate today = today();
         if (today.equals(w.lastCheckIn)) throw new ApiException(HttpStatus.CONFLICT, "already_checked_in", "You already checked in today. Come back tomorrow!");
 
-        boolean shieldUsed = false;
-        if (w.lastCheckIn != null && w.lastCheckIn.equals(today.minusDays(1))) {
-            w.streak++;
-        } else if (w.lastCheckIn != null && w.lastCheckIn.equals(today.minusDays(2)) && w.shields > 0 && w.streak > 0) {
-            // Missed exactly one day: a shield keeps the streak going.
-            w.shields--;
-            w.streak++;
-            shieldUsed = true;
-        } else {
-            w.streak = 1;
-        }
+        boolean continued = w.lastCheckIn != null && w.lastCheckIn.equals(today.minusDays(1));
+        w.streak = continued ? w.streak + 1 : 1;
         w.bestStreak = Math.max(w.bestStreak, w.streak);
         w.lastCheckIn = today;
 
@@ -100,7 +91,7 @@ public class RewardService {
         if (w.streak >= 7) award(userId, w, Badge.STREAK_7, badges);
         if (w.streak >= 14) award(userId, w, Badge.STREAK_14, badges);
         settle(userId, w, badges);
-        return new CheckInResult(w.streak, points, credited, shieldUsed, badges, view(userId, w));
+        return new CheckInResult(w.streak, points, credited, badges, view(userId, w));
     }
 
     // ───────────────────────────────────────────── wheel
@@ -129,27 +120,23 @@ public class RewardService {
                         ? "You won " + slice.points() + " points, but your wallet is full (" + RewardCatalog.WALLET_MAX + " max). Spend some in the shop!"
                         : "You won " + slice.points() + " points!";
                 if (slice.points() >= 100) award(userId, w, Badge.LUCKY, badges);
-                if ("jackpot".equals(slice.id())) award(userId, w, Badge.JACKPOT, badges);
             }
             case EXTRA_SPIN -> {
                 if (w.bonusSpins < RewardCatalog.MAX_BONUS_SPINS) { w.bonusSpins++; message = "Free extra spin! Go again."; }
                 else message = "Extra spin, but you already hold the most. Use them first!";
             }
-            case STREAK_SHIELD -> {
-                if (w.shields < RewardCatalog.MAX_SHIELDS) { w.shields++; message = "A streak shield! Miss a day without losing your streak."; }
-                else { credited = credit(userId, w, 25, "SPIN", "shield_full"); message = "Shield slots are full, so you got 25 points instead."; }
-            }
             case VOUCHER -> {
                 Item item = RewardCatalog.item(slice.item()).orElseThrow();
                 if (activeCount(userId, item.id()) < item.limit()) {
                     voucher = issue(userId, item, 0);
-                    message = "You won a voucher: " + item.name() + ". Find it under Shop → My vouchers.";
+                    message = "You won: " + item.name() + "! Show the code at " + item.where() + ".";
                 } else {
-                    credited = credit(userId, w, 50, "SPIN", "voucher_full");
-                    message = "You already hold this voucher, so you got 50 points instead.";
+                    credited = credit(userId, w, RewardCatalog.VOUCHER_FALLBACK_POINTS, "SPIN", "voucher_full");
+                    message = "You already have a " + item.name() + " voucher, so you got " + RewardCatalog.VOUCHER_FALLBACK_POINTS + " points instead.";
                 }
+                if ("vip".equals(slice.id())) award(userId, w, Badge.JACKPOT, badges);
             }
-            default -> message = slice.label() + ". Better luck tomorrow!";
+            default -> message = "Better luck tomorrow. A new free spin unlocks at midnight.";
         }
         ledger(userId, 0, "SPIN_RESULT", slice.id());
         completeMission(userId, w, Mission.SPIN, today, badges);
@@ -195,8 +182,7 @@ public class RewardService {
         switch (item.kind()) {
             case FRAME -> { if (ownsItem(userId, item.id())) throw ApiException.conflict("You already own this frame."); }
             case POWER_UP -> {
-                int held = item.id().equals("STREAK_SHIELD") ? w.shields : w.bonusSpins;
-                if (held >= item.limit()) throw ApiException.conflict("You can hold at most " + item.limit() + ". Use one first.");
+                if (w.bonusSpins >= item.limit()) throw ApiException.conflict("You can hold at most " + item.limit() + ". Use one first.");
             }
             case VOUCHER -> {
                 if (activeCount(userId, item.id()) >= item.limit()) throw ApiException.conflict("You already have this voucher. Use it first.");
@@ -214,7 +200,7 @@ public class RewardService {
             case FRAME -> { record(userId, item, null); w.frame = item.id(); }
             case POWER_UP -> {
                 record(userId, item, null);
-                if (item.id().equals("STREAK_SHIELD")) w.shields++; else w.bonusSpins++;
+                w.bonusSpins++;
             }
             case VOUCHER -> voucher = issue(userId, item, item.cost());
         }
@@ -268,7 +254,7 @@ public class RewardService {
     // ───────────────────────────────────────────── internals
 
     static final class Wallet {
-        int balance, lifetimeEarned, lifetimeSpent, streak, bestStreak, bonusSpins, shields, spinsTotal;
+        int balance, lifetimeEarned, lifetimeSpent, streak, bestStreak, bonusSpins, spinsTotal;
         LocalDate lastCheckIn, lastFreeSpin;
         String frame;
         UUID userId;
@@ -285,7 +271,6 @@ public class RewardService {
             w.streak = rs.getInt("streak");
             w.bestStreak = rs.getInt("best_streak");
             w.bonusSpins = rs.getInt("bonus_spins");
-            w.shields = rs.getInt("streak_shields");
             w.spinsTotal = rs.getInt("spins_total");
             Date ci = rs.getDate("last_check_in"), fs = rs.getDate("last_free_spin");
             w.lastCheckIn = ci == null ? null : ci.toLocalDate();
@@ -304,11 +289,11 @@ public class RewardService {
     private void save(Wallet w) {
         jdbc.update("""
                 UPDATE reward_wallets SET balance = ?, lifetime_earned = ?, lifetime_spent = ?, streak = ?, best_streak = ?,
-                  last_check_in = ?, last_free_spin = ?, bonus_spins = ?, streak_shields = ?, spins_total = ?, equipped_frame = ?, updated_at = now()
+                  last_check_in = ?, last_free_spin = ?, bonus_spins = ?, spins_total = ?, equipped_frame = ?, updated_at = now()
                 WHERE user_id = ?""",
                 w.balance, w.lifetimeEarned, w.lifetimeSpent, w.streak, w.bestStreak,
                 w.lastCheckIn == null ? null : Date.valueOf(w.lastCheckIn), w.lastFreeSpin == null ? null : Date.valueOf(w.lastFreeSpin),
-                w.bonusSpins, w.shields, w.spinsTotal, w.frame, w.userId);
+                w.bonusSpins, w.spinsTotal, w.frame, w.userId);
     }
 
     /** Adds points up to the wallet limit; returns what was actually credited. */
@@ -375,7 +360,7 @@ public class RewardService {
             String code = newCode();
             UUID id = UUID.randomUUID();
             int n = jdbc.update("INSERT INTO reward_purchases (id, user_id, item, cost, code) VALUES (?, ?, ?, ?, ?) ON CONFLICT (code) DO NOTHING", id, userId, item.id(), cost, code);
-            if (n == 1) return new VoucherView(id, item.id(), item.name(), item.description(), item.icon(), item.accent(), code, "ACTIVE", clock.instant(), null);
+            if (n == 1) return new VoucherView(id, item.id(), item.name(), item.description(), item.where(), item.icon(), item.accent(), code, "ACTIVE", clock.instant(), null);
         }
         throw new IllegalStateException("Could not generate a unique voucher code");
     }
@@ -395,8 +380,7 @@ public class RewardService {
         boolean freeSpin = !today.equals(w.lastFreeSpin);
         boolean checkedIn = today.equals(w.lastCheckIn);
         // The streak only counts as alive if it can still be continued today.
-        boolean alive = w.lastCheckIn != null && (!w.lastCheckIn.isBefore(today.minusDays(1))
-                || (w.shields > 0 && w.lastCheckIn.equals(today.minusDays(2))));
+        boolean alive = w.lastCheckIn != null && !w.lastCheckIn.isBefore(today.minusDays(1));
         int streak = alive ? w.streak : 0;
         Instant nextReset = ZonedDateTime.of(today.plusDays(1).atStartOfDay(), TZ).toInstant();
 
@@ -412,7 +396,7 @@ public class RewardService {
                 .toList();
 
         List<SliceView> wheel = RewardCatalog.WHEEL.stream()
-                .map(s -> new SliceView(s.id(), s.label(), s.kind().name(), s.points(), s.weight() / 10.0, s.color()))
+                .map(s -> new SliceView(s.id(), s.label(), s.short_(), s.kind().name(), s.points(), s.weight() / 10.0, s.color(), s.icon()))
                 .toList();
 
         Set<String> ownedFrames = new HashSet<>(jdbc.queryForList("SELECT DISTINCT item FROM reward_purchases WHERE user_id = ? AND item LIKE 'FRAME_%'", String.class, userId));
@@ -422,10 +406,10 @@ public class RewardService {
         List<ShopItemView> shop = RewardCatalog.SHOP.stream().map(i -> {
             int held = switch (i.kind()) {
                 case FRAME -> ownedFrames.contains(i.id()) ? 1 : 0;
-                case POWER_UP -> i.id().equals("STREAK_SHIELD") ? w.shields : w.bonusSpins;
+                case POWER_UP -> w.bonusSpins;
                 case VOUCHER -> active.getOrDefault(i.id(), 0);
             };
-            return new ShopItemView(i.id(), i.kind().name(), i.name(), i.description(), i.cost(), i.icon(), i.accent(), held, i.limit());
+            return new ShopItemView(i.id(), i.kind().name(), i.group(), i.name(), i.description(), i.where(), i.cost(), i.icon(), i.accent(), held, i.limit());
         }).toList();
 
         List<VoucherView> vouchers = jdbc.query(
@@ -434,7 +418,7 @@ public class RewardService {
                     Item it = RewardCatalog.item(rs.getString("item")).orElse(null);
                     if (it == null) return null;
                     Timestamp red = rs.getTimestamp("redeemed_at");
-                    return new VoucherView(rs.getObject("id", UUID.class), it.id(), it.name(), it.description(), it.icon(), it.accent(),
+                    return new VoucherView(rs.getObject("id", UUID.class), it.id(), it.name(), it.description(), it.where(), it.icon(), it.accent(),
                             rs.getString("code"), rs.getString("status"), rs.getTimestamp("created_at").toInstant(), red == null ? null : red.toInstant());
                 }, userId).stream().filter(Objects::nonNull).toList();
 
@@ -443,6 +427,6 @@ public class RewardService {
                 (rs, n) -> new LedgerView(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant()), userId);
 
         return new RewardsState(w.balance, RewardCatalog.WALLET_MAX, w.lifetimeEarned, streak, w.bestStreak, checkedIn,
-                freeSpin, w.bonusSpins, w.shields, nextReset, w.frame, missions, badges, wheel, shop, vouchers, history);
+                freeSpin, w.bonusSpins, nextReset, w.frame, missions, badges, wheel, shop, vouchers, history);
     }
 }

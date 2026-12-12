@@ -13,7 +13,6 @@ CREATE TABLE reward_wallets (
     last_check_in   DATE,
     last_free_spin  DATE,
     bonus_spins     INT         NOT NULL DEFAULT 0 CHECK (bonus_spins >= 0),
-    streak_shields  INT         NOT NULL DEFAULT 0 CHECK (streak_shields >= 0),
     spins_total     INT         NOT NULL DEFAULT 0,
     equipped_frame  VARCHAR(32),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
