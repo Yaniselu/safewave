@@ -1,7 +1,7 @@
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, computed, effect, inject, input, output, signal, viewChild,
 } from '@angular/core';
-import { MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
+import { LngLat, MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
 import { IconComponent } from '../ui/icon.component';
 import { ICONS } from '../ui/icons';
 import { Basemap, FestivalScene } from './festival-scene';
@@ -80,6 +80,8 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   readonly selectedZoneId = input<string | null>(null);
   readonly userLocation = input<{ lat: number; lng: number } | null>(null);
   readonly pickedLocation = input<{ lat: number; lng: number } | null>(null);
+  /** A walking route to draw ([lng, lat] points), or null. The camera frames it when it changes. */
+  readonly route = input<LngLat[] | null>(null);
   readonly showVenues = input(true);
   readonly showHeat = input(true);
   readonly pitch = input(52);
@@ -118,6 +120,17 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
     effect(() => { const p = this.pickedLocation(); this.zone.runOutsideAngular(() => (this.pick = this.single(this.pick, p, 'sw-pick', 'map-pin', true))); });
     effect(() => { const v = this.showVenues(); this.venues.forEach((m) => (m.wrap.style.display = v ? '' : 'none')); });
     effect(() => { const h = this.showHeat(); this.scene?.setHeatVisible(h); });
+    effect(() => { const r = this.route(); this.zone.runOutsideAngular(() => this.drawRoute(r, true)); });
+  }
+
+  private routeKey = '';
+  private drawRoute(r: LngLat[] | null, frame: boolean) {
+    if (!this.scene) return;
+    this.scene.setRoute(r);
+    // Re-frame only when the destination changes, not on every live re-route while walking.
+    const key = r?.length ? r[r.length - 1].join(',') : '';
+    if (frame && r && key !== this.routeKey) this.scene.flyToRoute(r);
+    this.routeKey = key;
   }
 
   ngAfterViewInit() {
@@ -159,6 +172,7 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
     this.user = this.single(null, this.userLocation(), 'sw-me', null, false);
     this.pick = this.single(null, this.pickedLocation(), 'sw-pick', 'map-pin', true);
     this.scene.setHeatVisible(this.showHeat());
+    this.drawRoute(this.route(), true);
     loadBasemap().then((b) => this.scene?.setBasemap(b));
   }
 

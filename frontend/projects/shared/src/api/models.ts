@@ -169,3 +169,12 @@ export const HELP_LABEL: Record<HelpKind, string> = {
 };
 export const STATUS_LABEL: Record<ReportStatus, string> = { OPEN: 'Open', IN_PROGRESS: 'In progress', RESOLVED: 'Resolved', DISMISSED: 'Dismissed' };
 export const HELP_STATUS_LABEL: Record<HelpStatus, string> = { RECEIVED: 'Received', ASSIGNED: 'Assigned', RESOLVED: 'Resolved' };
+
+export interface VeloMessage { role: 'user' | 'velo'; text: string; }
+export interface VeloRequest { messages: VeloMessage[]; lat?: number | null; lng?: number | null; }
+export interface VeloAction {
+  type: 'NAVIGATE' | 'OPEN' | 'CALL'; targetKind: 'ZONE' | 'VENUE' | null; targetId: string | null; label: string;
+  screen: 'REPORT' | 'HELP' | 'EMERGENCY' | 'LOST_FOUND' | 'TICKET' | '112' | null;
+}
+export interface VeloReply { reply: string; actions: VeloAction[]; engine: string; emergency: boolean; }
+export interface VeloStatus { name: string; engine: string; ai: boolean; }

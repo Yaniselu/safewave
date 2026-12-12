@@ -15,6 +15,7 @@ export const routes: Routes = [
       { path: 'home', loadComponent: () => import('./pages/home.page').then((m) => m.HomePage) },
       { path: 'map', loadComponent: () => import('./pages/map.page').then((m) => m.MapPage) },
       { path: 'tasks', canActivate: [staffGuard], loadComponent: () => import('./pages/tasks.page').then((m) => m.TasksPage) },
+      { path: 'velo', loadComponent: () => import('./pages/velo.page').then((m) => m.VeloPage) },
       { path: 'inbox', loadComponent: () => import('./pages/inbox.page').then((m) => m.InboxPage) },
       { path: 'profile', loadComponent: () => import('./pages/profile.page').then((m) => m.ProfilePage) },
     ],

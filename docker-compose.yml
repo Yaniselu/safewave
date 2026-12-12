@@ -35,6 +35,8 @@ services:
       SAFEWAVE_ADMIN_PASSWORD: ${SAFEWAVE_ADMIN_PASSWORD:-}
       # Optional: enables Claude. Without it the transparent rule-based engine runs.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Optional: enables Gemini for Velo AI (participant chat). Without it, rule-based answers.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     restart: unless-stopped
 
 volumes:

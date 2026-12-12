@@ -88,6 +88,14 @@ safewave:
     duplicate-window: 30m
     attention-window: 15m
     attention-threshold: 3
+  velo:
+    # Velo AI (participant chat) uses Google Gemini when GEMINI_API_KEY is set on the server.
+    # The key is never sent to the apps. Without it, transparent rule-based answers are used.
+    enabled: ${SAFEWAVE_VELO_ENABLED:true}
+    model: ${SAFEWAVE_VELO_MODEL:gemini-2.5-flash}
+    api-base: https://generativelanguage.googleapis.com/v1beta
+    timeout: 20s
+    max-turns: 12
   crowd:
     simulator-enabled: ${SAFEWAVE_SIMULATOR:true}
     tick: 5s

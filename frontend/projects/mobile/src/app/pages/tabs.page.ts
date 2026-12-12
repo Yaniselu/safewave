@@ -16,9 +16,9 @@ import { FestivalStore } from '../core/festival.store';
       @if (staff()) {
         <a routerLink="/tasks" routerLinkActive="on"><span class="ico"><sw-icon name="list-todo" [size]="19" /></span><span class="lb">Tasks</span></a>
       }
-      <a routerLink="/inbox" routerLinkActive="on" class="rel"><span class="ico"><sw-icon name="bell" [size]="19" /></span><span class="lb">Inbox</span>
-        @if (store.unread() > 0) { <b class="badge">{{ store.unread() > 9 ? '9+' : store.unread() }}</b> }</a>
-      <a routerLink="/profile" routerLinkActive="on"><span class="ico"><sw-icon name="user" [size]="19" /></span><span class="lb">Me</span></a>
+      <a routerLink="/velo" routerLinkActive="on"><span class="ico"><sw-icon name="sparkles" [size]="19" /></span><span class="lb">Velo AI</span></a>
+      <a routerLink="/profile" routerLinkActive="on" class="rel"><span class="ico"><sw-icon name="user" [size]="19" /></span><span class="lb">Me</span>
+        @if (store.unread() > 0) { <b class="badge" aria-label="Unread messages">{{ store.unread() > 9 ? '9+' : store.unread() }}</b> }</a>
     </nav>
   `,
   styles: [`

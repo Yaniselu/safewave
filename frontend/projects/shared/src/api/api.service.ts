@@ -40,6 +40,9 @@ export class ApiService {
   myHelp() { return this.http.get<M.MyHelpRequest[]>('/api/me/help'); }
   notifications() { return this.http.get<M.NotificationView[]>('/api/notifications'); }
   unreadCount() { return this.http.get<{ count: number }>('/api/notifications/unread-count'); }
+  /** Velo AI, the participant assistant (Gemini on the server; the key never reaches the app). */
+  veloChat(festivalId: string, body: M.VeloRequest) { return this.http.post<M.VeloReply>(`/api/festivals/${festivalId}/velo/chat`, body); }
+  veloStatus() { return this.http.get<M.VeloStatus>('/api/velo/status'); }
   markRead(id: string) { return this.http.post<void>(`/api/notifications/${id}/read`, {}); }
   markAllRead() { return this.http.post<void>('/api/notifications/read-all', {}); }
   createLostFound(festivalId: string, data: { kind: 'LOST' | 'FOUND'; title: string; description?: string; zoneId?: string | null; photo?: Blob | null }) {

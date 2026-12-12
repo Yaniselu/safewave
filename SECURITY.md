@@ -44,6 +44,7 @@ The Help Request feature routes to festival staff only. The app always shows 112
 - Serve over HTTPS; leave `SAFEWAVE_SECURE_COOKIES` at its default `true`.
 - Set `SAFEWAVE_DEMO=false` (disables demo accounts, reset and surge) and `SAFEWAVE_SIMULATOR=false` when real sensor data is connected.
 - Set `ANTHROPIC_API_KEY` as a server environment secret if Claude is wanted.
+- Set `GEMINI_API_KEY` as a server environment secret if Velo AI should use Gemini. It is sent only in the `x-goog-api-key` header from the backend, never in a URL, a log line or a response; the chat is rate-limited per user (6 messages burst, 12 per minute) and conversations are not stored.
 - Behind a reverse proxy, make sure the client IP is forwarded correctly for rate limiting.
 
 ## Reporting a vulnerability

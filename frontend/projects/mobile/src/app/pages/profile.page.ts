@@ -6,6 +6,17 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService, AuthService, IconComponent, MyReport, STATUS_LABEL, TimeAgoPipe, ToastService, errorMessage, preparePhoto } from '@sw/shared';
 import { FestivalStore } from '../core/festival.store';
 
+const BYSA = { license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' };
+/** Photos used on the sign-in and intro screens (see docs/PHOTO-CREDITS.md). */
+const PHOTO_CREDITS = [
+  { file: 'beach-please-2022-lights.jpg', title: 'Beach, Please! 2022, stage lights', author: 'PinkBeachPlanet', url: 'https://commons.wikimedia.org/wiki/File:Beach-Please-2022-crowd-stage-lights-night-performance.jpg', ...BYSA },
+  { file: 'splore-2016-aerial.jpg', title: 'Splore festival crowd, 2016', author: 'Skyviewphotography', url: 'https://commons.wikimedia.org/wiki/File:Splore_Crowd_2016_.jpg', ...BYSA },
+  { file: 'tuska-2019-crowd.jpg', title: 'Crowd at Tuska 2019', author: 'WanderingTrad', url: 'https://commons.wikimedia.org/wiki/File:Crowd_Tuska_2019.jpg', ...BYSA },
+  { file: 'beach-please-2024-main-stage.jpg', title: 'Beach, Please! 2024, main stage', author: 'PinkBeachPlanet', url: 'https://commons.wikimedia.org/wiki/File:Beach-Please-2024-main-stage-daytime-crowd.jpg', ...BYSA },
+  { file: 'beach-please-2022-night.jpg', title: 'Beach, Please! 2022, main stage at night', author: 'PinkBeachPlanet', url: 'https://commons.wikimedia.org/wiki/File:Beach-Please-2022-crowd-main-stage-indoor-night.jpg', ...BYSA },
+  { file: 'osheaga-2010-crowd.jpg', title: 'Osheaga 2010 crowd, Montreal', author: 'tkaravou (Flickr)', url: 'https://commons.wikimedia.org/wiki/File:Arcade_Fire_at_Osheaga_2010-07-31_Montreal_crowd.jpg', license: 'CC BY 2.0', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/' },
+];
+
 @Component({
   selector: 'sw-profile',
   imports: [IonContent, FormsModule, RouterLink, IconComponent, TimeAgoPipe],
@@ -42,6 +53,7 @@ import { FestivalStore } from '../core/festival.store';
         </a>
 
         <nav class="menu panel">
+          <a routerLink="/inbox"><sw-icon name="bell" /> Inbox @if (store.unread() > 0) { <b class="cnt">{{ store.unread() }}</b> } <sw-icon name="chevron-right" class="r" /></a>
           @if (staff()) { <a routerLink="/tasks"><sw-icon name="list-todo" /> Field tasks <sw-icon name="chevron-right" class="r" /></a> }
           <a routerLink="/lost-found"><sw-icon name="package-search" /> Lost & found <sw-icon name="chevron-right" class="r" /></a>
           <a routerLink="/feedback"><sw-icon name="star" /> Rate the festival <sw-icon name="chevron-right" class="r" /></a>
@@ -64,6 +76,15 @@ import { FestivalStore } from '../core/festival.store';
           <a href="/legal/privacy.html" target="_blank" rel="noopener"><sw-icon name="shield-check" /> Privacy policy <sw-icon name="arrow-up-right" class="r" /></a>
           <a href="/legal/terms.html" target="_blank" rel="noopener"><sw-icon name="file-text" /> Terms of use <sw-icon name="arrow-up-right" class="r" /></a>
         </nav>
+        <details class="panel credits">
+          <summary><sw-icon name="info" [size]="17" /> About & photo credits</summary>
+          <p>Map data © OpenStreetMap contributors (ODbL). Photos from Wikimedia Commons, resized for the app:</p>
+          <ul>
+            @for (c of credits; track c.file) {
+              <li><a [href]="c.url" target="_blank" rel="noopener">{{ c.title }}</a> · {{ c.author }} · <a [href]="c.licenseUrl" target="_blank" rel="noopener">{{ c.license }}</a></li>
+            }
+          </ul>
+        </details>
         <button class="btn block" (click)="logout()"><sw-icon name="log-out" [size]="16" /> Sign out</button>
 
         @if (confirmDelete()) {
@@ -84,6 +105,10 @@ import { FestivalStore } from '../core/festival.store';
     </ion-content>
   `,
   styles: [`
+    .cnt { margin-left: 8px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--sw-red); color: #fff; font-size: 11px; display: inline-grid; place-items: center; }
+    .credits { margin: 12px 0; padding: 14px 16px; font-size: 12.5px; color: var(--sw-text-2);
+      summary { display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--sw-text); font-size: 14px; font-weight: 600; list-style: none; }
+      p { margin: 10px 0 6px; } ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; } a { color: var(--sw-text); } }
     .me { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; } .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     h1 { font-size: 22px; display: flex; align-items: center; gap: 6px; }
     .ghost { background: none; border: 0; color: var(--sw-text-3); cursor: pointer; padding: 4px; }
@@ -111,6 +136,7 @@ import { FestivalStore } from '../core/festival.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfilePage implements OnInit {
+  readonly credits = PHOTO_CREDITS;
   readonly auth = inject(AuthService);
   readonly store = inject(FestivalStore);
   private readonly api = inject(ApiService);

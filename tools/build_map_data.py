@@ -294,9 +294,65 @@ venues = [
     venue("EXIT", "Emergency Exit South-West", "MAIN_STAGE", (990, 908), "Emergency exit to Costinești town"),
 ]
 
+# ---- walkways: the routing network (shortest-path navigation) ----
+# Traced from the published site plan: the north promenade, the central column, the food-corner
+# fan, the east path along Str. Emil Costinescu, both fast-lane gates and the paths out to the
+# parking, camping and beach. The apps run Dijkstra on this graph (crowd-aware weights) and draw
+# the same lines as paved festival paths, so a route always follows a path you can see.
+from shapely.geometry import LineString, MultiLineString
+from shapely.ops import linemerge
+WALKS_PX = [
+    [(778, 215), (830, 240), (870, 262), (930, 318)],                                  # Gate B into the park
+    [(930, 318), (1000, 332), (1100, 338), (1180, 340), (1235, 338), (1350, 330), (1490, 325), (1560, 300), (1600, 290)],  # north promenade
+    [(1490, 325), (1530, 370), (1555, 425)],                                            # to the Central Stage lawn
+    [(930, 318), (945, 390), (950, 455), (965, 545), (980, 635)],                       # west spine
+    [(950, 455), (880, 465), (830, 478)],                                               # Field Hospital
+    [(945, 390), (885, 385)],                                                           # Beer Garden
+    [(950, 455), (1060, 468), (1195, 480), (1235, 480)],                                # middle cross path
+    [(1235, 338), (1235, 480), (1235, 565), (1235, 610), (1235, 690)],                               # central column
+    [(980, 635), (1060, 670), (1170, 690), (1235, 690), (1290, 690), (1445, 690), (1610, 690)],  # south cross path
+    [(1290, 690), (1290, 765)],                                                         # Arena plaza
+    [(1235, 480), (1300, 470), (1370, 480), (1445, 560)],                               # Food Corner spine
+    [(1300, 470), (1330, 400), (1350, 330)],                                            # Food Corner, north entry
+    [(1445, 560), (1530, 560), (1610, 560), (1772, 560)],                               # to the east path / east exit
+    [(1445, 560), (1445, 690)],
+    [(1235, 610), (1320, 612)],                                                         # Chill Garden
+    [(1600, 290), (1612, 380), (1612, 470), (1610, 560), (1610, 690), (1620, 800), (1640, 850)],  # east path
+    [(1555, 425), (1612, 470)],
+    [(1690, 892), (1660, 870), (1640, 850)],                                            # Gate A into the park
+    [(1445, 690), (1500, 760)],                                                         # Experience Zone
+    [(980, 635), (1000, 705), (960, 790)],                                              # Main Stage front
+    [(1060, 670), (1040, 800), (990, 908)],                                             # south-west exit
+    [(1180, 340), (1190, 215)],                                                         # north exit
+    [(778, 215), (740, 222), (700, 232), (655, 238), (520, 200), (390, 130)],           # across the railway to the parking
+    [(778, 215), (790, 185), (900, 182), (1035, 180), (1260, 182)],                     # camping road
+    [(1035, 180), (1035, 95)],
+]
+walk_lines = [LineString([P(x, y) for x, y in w]) for w in WALKS_PX]
+walk_lines.append(LineString([P(1690, 892), P(1760, 902), beach_c]))                   # Gate A to the beach
+noded = unary_union(walk_lines)                                                         # split at every crossing
+segs = list(noded.geoms) if hasattr(noded, "geoms") else [noded]
+key = lambda c: (round(c[0], 7), round(c[1], 7))
+node_ix, nodes, edges = {}, [], set()
+def nid(c):
+    k = key(c)
+    if k not in node_ix: node_ix[k] = len(nodes); nodes.append([round(c[0], 7), round(c[1], 7)])
+    return node_ix[k]
+for sg in segs:
+    cs = list(sg.coords)
+    for a, b in zip(cs, cs[1:]):
+        i, j = nid(a), nid(b)
+        if i != j: edges.add((min(i, j), max(i, j)))
+walkways = {"festival": "costinesti-summer-fest-2026", "nodes": nodes, "edges": sorted(edges)}
+out_walk = ROOT / "frontend/projects/shared/assets/maps/costinesti-walkways.json"
+out_walk.write_text(json.dumps(walkways, separators=(",", ":")))
+print("walkway nodes:", len(nodes), "edges:", len(edges))
+for sg in segs:
+    basemap["features"].append({"type": "Feature", "properties": {"kind": "road", "tier": "walk"}, "geometry": r6(sg)})
+
 # The 3D renderer reads only these kinds (it adds its own trees, tents and people), so the
 # decorative plan features above are kept out of the shipped file.
-SCENE_KINDS = {"sea", "lake", "sand", "green", "site", "road", "building"}
+SCENE_KINDS = {"sea", "lake", "sand", "green", "site", "plaza", "road", "building"}
 basemap["features"] = [f for f in basemap["features"] if f["properties"]["kind"] in SCENE_KINDS]
 out_map.write_text(json.dumps(basemap, separators=(",", ":")))
 print("basemap features:", len(basemap["features"]), "bytes:", out_map.stat().st_size)
