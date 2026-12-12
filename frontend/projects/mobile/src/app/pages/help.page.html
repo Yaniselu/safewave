@@ -1,0 +1,59 @@
+<ion-content>
+  <div class="page-head">
+    <a class="back" routerLink="/home" aria-label="Back"><sw-icon name="arrow-left" /></a>
+    <div><p class="eyebrow">On-site assistance</p><h1>Request help</h1></div>
+  </div>
+  <div class="body">
+    <a class="sos" href="tel:112">
+      <span class="ic"><sw-icon name="phone" [size]="22" /></span>
+      <div><b>Life in danger? Call 112</b><small>SAFEWAVE alerts festival staff. It does not replace emergency services.</small></div>
+    </a>
+
+    @if (sent(); as s) {
+      <div class="done panel">
+        <div class="pulse"><sw-icon name="hand-heart" [size]="30" /></div>
+        <h2>Help request received</h2>
+        <p class="muted">The festival team sees it now. You'll get a notification when someone is assigned.</p>
+        <div class="status">
+          <span class="st on">Received</span><i></i><span class="st">Assigned</span><i></i><span class="st">Resolved</span>
+        </div>
+        @if (s.locationShared) {
+          <p class="faint small">Your location was shared with staff for this request only and is deleted after it is resolved.
+            @if (simulated()) { <span class="sim-badge">Demo location</span> }</p>
+        }
+        <p class="small">While you wait: stay where you are if it is safe, and keep your phone with you.</p>
+        <a class="btn block" routerLink="/inbox">See updates</a>
+      </div>
+    } @else {
+      <h2 class="h">What do you need?</h2>
+      <div class="kinds">
+        @for (k of kinds; track k.key) {
+          <button class="k" [class.on]="kind() === k.key" (click)="kind.set(k.key)"><sw-icon [name]="k.icon" /> {{ k.label }}</button>
+        }
+      </div>
+
+      <div class="field">
+        <label for="where">Where are you?</label>
+        <select id="where" [ngModel]="zoneId()" (ngModelChange)="zoneId.set($event)">
+          <option [ngValue]="null">I'm not sure</option>
+          @for (z of store.zones(); track z.id) { <option [ngValue]="z.id">{{ z.name }}</option> }
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="d">Anything staff should know?</label>
+        <textarea id="d" maxlength="500" [ngModel]="description()" (ngModelChange)="description.set($event)" placeholder="e.g. I'm next to the water point, wearing a red t-shirt"></textarea>
+      </div>
+
+      <label class="consent">
+        <input type="checkbox" [ngModel]="share()" (ngModelChange)="share.set($event)" />
+        <div><b>Share my precise location</b><small>Only with the staff handling this request. Deleted 24h after it is resolved.</small></div>
+      </label>
+
+      @if (error()) { <p class="err" role="alert"><sw-icon name="circle-alert" [size]="16" /> {{ error() }}</p> }
+      <button class="btn lg block send" (click)="send()" [disabled]="!canSend() || busy()">
+        <sw-icon [name]="busy() ? 'loader' : 'hand-heart'" /> {{ busy() ? 'Sending…' : 'Send help request' }}
+      </button>
+    }
+  </div>
+</ion-content>

@@ -1,0 +1,108 @@
+<ion-content>
+  <div class="page-head">
+    @if (step() !== 3) { <button class="back" (click)="back()" aria-label="Back"><sw-icon name="arrow-left" /></button> }
+    <div>
+      <p class="eyebrow">Report · step {{ step() === 3 ? 'done' : step() + ' of 2' }}</p>
+      <h1>{{ step() === 1 ? 'What is happening?' : step() === 2 ? category()?.label : 'Report sent' }}</h1>
+    </div>
+  </div>
+
+  <div class="body">
+    @switch (step()) {
+      @case (1) {
+        <div class="grid">
+          @for (c of categories; track c.key) {
+            <button class="cat {{ c.tone }}" (click)="choose(c)">
+              <span class="ic"><sw-icon [name]="c.icon" [size]="22" /></span>
+              <b>{{ c.label }}</b><small>{{ c.hint }}</small>
+            </button>
+          }
+        </div>
+        <a routerLink="/help" class="helpcta">
+          <sw-icon name="hand-heart" />
+          <div><b>Need someone to come to you?</b><span>Request help from on-site staff instead.</span></div>
+          <sw-icon name="chevron-right" />
+        </a>
+      }
+
+      @case (2) {
+        @if (category()?.key === 'MEDICAL') {
+          <div class="warn">
+            <sw-icon name="siren" />
+            <div><b>Is someone in danger right now?</b> Call <a href="tel:112">112</a>. For on-site medical staff, <a routerLink="/help">request help</a> — it is routed straight to the medical team.</div>
+          </div>
+        }
+
+        <section>
+          <div class="lbl"><span>Where?</span>
+            <button class="btn sm" (click)="useLocation()" [disabled]="locating()"><sw-icon [name]="locating() ? 'loader' : 'crosshair'" [size]="15" /> My location</button>
+          </div>
+          <div class="zones">
+            @for (z of store.zones(); track z.id) {
+              <button class="zchip" [class.on]="zoneId() === z.id" (click)="pickZone(z.id)">
+                <i [style.background]="color(store.crowdByZone().get(z.id)?.densityPct ?? 0)"></i>{{ z.name }}
+              </button>
+            }
+          </div>
+          <div class="minimap" [class.picking]="pickMode()">
+            @if (store.bundle(); as b) {
+              <sw-festival-map [bundle]="b" [crowd]="store.crowd()" [compact]="true" [showVenues]="false" [showHeat]="false" [pitch]="0"
+                [selectedZoneId]="zoneId()" [pickedLocation]="picked()" (mapClicked)="onMapClick($event)" (zoneSelected)="!pickMode() && pickZone($event.id)" />
+            }
+            <button class="pickbtn glass" (click)="pickMode.set(!pickMode())"><sw-icon name="map-pin" [size]="15" /> {{ pickMode() ? 'Tap the exact spot' : 'Drop a pin' }}</button>
+          </div>
+          @if (picked()) {
+            <p class="loc">
+              <sw-icon name="map-pin" [size]="14" /> Pin set
+              @if (simulatedLocation()) { <span class="sim-badge">Demo location</span> }
+              <button class="link" (click)="picked.set(null)">Clear</button>
+            </p>
+          }
+        </section>
+
+        <section class="field">
+          <label for="desc">Details <span class="faint">(optional{{ category()?.key === 'OTHER' ? ', required for Other' : '' }})</span></label>
+          <textarea id="desc" [ngModel]="description()" (ngModelChange)="description.set($event)" maxlength="500"
+            placeholder="What do you see? e.g. people pushing near the left barrier"></textarea>
+          <span class="hint counter" [class.over]="description().length > 450">{{ description().length }}/500</span>
+        </section>
+
+        <section>
+          @if (photoUrl()) {
+            <div class="preview"><img [src]="photoUrl()" alt="Selected photo" /><button class="rm" (click)="removePhoto()" aria-label="Remove photo"><sw-icon name="x" [size]="16" /></button></div>
+          } @else {
+            <label class="photo">
+              <input type="file" accept="image/jpeg,image/png,image/heic" capture="environment" (change)="onPhoto($event)" hidden />
+              <sw-icon name="camera" /> Add a photo <span class="faint">· location data is removed</span>
+            </label>
+          }
+        </section>
+
+        @if (error()) { <p class="err" role="alert"><sw-icon name="circle-alert" [size]="16" /> {{ error() }}</p> }
+
+        <button class="btn primary lg block submit" (click)="submit()" [disabled]="!canSubmit() || busy()">
+          <sw-icon [name]="busy() ? 'loader' : 'send'" [size]="18" /> {{ busy() ? 'Sending…' : 'Send report' }}
+        </button>
+        @if (!zoneId() && !picked()) { <p class="hint center">Choose an area or drop a pin so staff can find it.</p> }
+      }
+
+      @case (3) {
+        <div class="done">
+          <div class="check"><sw-icon name="check" [size]="38" [stroke]="2.6" /></div>
+          <h2>Thanks, we've got it.</h2>
+          <p class="muted">Your report about <b>{{ category()?.label?.toLowerCase() }}</b>
+            @if (created()?.zoneName) { at <b>{{ created()?.zoneName }}</b> } is with the festival team.</p>
+          <ol class="steps">
+            <li class="on"><span></span><div><b>Received</b><small>Just now</small></div></li>
+            <li><span></span><div><b>Reviewed & assigned</b><small>Staff are notified in real time</small></div></li>
+            <li><span></span><div><b>Resolved</b><small>You'll get a notification</small></div></li>
+          </ol>
+          <div class="row">
+            <a class="btn lg" [routerLink]="['/reports', created()?.id]">Track report</a>
+            <a class="btn primary lg" routerLink="/home" [replaceUrl]="true">Done</a>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</ion-content>

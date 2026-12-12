@@ -1,0 +1,41 @@
+// SAFEWAVE design tokens. Dark "night operations" palette, electric cyan signal,
+// semantic crowd colours that read on a map at a glance.
+:root {
+  --sw-bg: #05080f;
+  --sw-bg-2: #080d18;
+  --sw-surface: #0c1322;
+  --sw-surface-2: #111a2d;
+  --sw-surface-3: #17223a;
+  --sw-line: rgba(148, 170, 210, 0.12);
+  --sw-line-strong: rgba(148, 170, 210, 0.22);
+  --sw-text: #e8eefb;
+  --sw-text-2: #a3b1cc;
+  --sw-text-3: #6b7a98;
+
+  --sw-cyan: #2ee6ff;
+  --sw-blue: #3d7bff;
+  --sw-accent: var(--sw-cyan);
+  --sw-accent-ink: #00141a;
+  --sw-glow: 0 0 0 1px rgba(46, 230, 255, 0.35), 0 8px 32px -8px rgba(46, 230, 255, 0.35);
+
+  --sw-green: #2fe09b;
+  --sw-yellow: #ffc93d;
+  --sw-orange: #ff8a3d;
+  --sw-red: #ff4d6d;
+  --sw-violet: #a78bfa;
+
+  --sw-low: var(--sw-green);
+  --sw-medium: var(--sw-yellow);
+  --sw-high: var(--sw-red);
+
+  --sw-radius-s: 8px;
+  --sw-radius: 14px;
+  --sw-radius-l: 22px;
+
+  --sw-font-display: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
+  --sw-font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sw-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --sw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sw-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.8);
+}

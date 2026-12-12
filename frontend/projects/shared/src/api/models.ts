@@ -1,0 +1,153 @@
+// Mirrors the backend DTOs (io.safewave.*Dtos). Keep in sync with the Java records.
+export type Role = 'PARTICIPANT' | 'STAFF' | 'MANAGER' | 'ADMIN';
+export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type CrowdLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type ReportCategory = 'CROWDED_AREA' | 'LONG_QUEUE' | 'LOST_ITEM' | 'INFRASTRUCTURE' | 'MEDICAL' | 'OTHER';
+export type ReportStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'DISMISSED';
+export type HelpKind = 'UNWELL' | 'INJURY' | 'LOST_PERSON' | 'UNSAFE' | 'ACCESSIBILITY' | 'OTHER';
+export type HelpStatus = 'RECEIVED' | 'ASSIGNED' | 'RESOLVED';
+export type AlertPriority = 'INFO' | 'WARNING' | 'CRITICAL';
+export type ZoneKind = 'STAGE' | 'BEACH' | 'ENTRANCE' | 'CAMPING' | 'FOOD' | 'CHILL' | 'SERVICE';
+export type VenueKind = 'STAGE' | 'MEDICAL' | 'INFO' | 'WATER' | 'TOILET' | 'FOOD' | 'BAR' | 'ENTRANCE' | 'EXIT' | 'CHARGING' | 'LOCKER' | 'SECURITY';
+export type TeamKind = 'COMMAND' | 'MEDICAL' | 'SECURITY' | 'OPERATIONS' | 'INFO';
+export type MemberStatus = 'AVAILABLE' | 'BUSY' | 'OFF_DUTY';
+export type InsightKind = 'ATTENTION' | 'DUPLICATE_CLUSTER' | 'CROWD_RISK';
+export type InsightStatus = 'OPEN' | 'ACKNOWLEDGED' | 'DISMISSED';
+export type LngLat = [number, number];
+
+export interface UserView {
+  id: string; email: string; displayName: string; role: Role; avatarUrl: string | null;
+  selectedFestivalId: string | null; organizerFestivalIds: string[];
+}
+export interface AuthResponse { accessToken: string; expiresIn: number; user: UserView; }
+export interface DemoAccount { key: string; label: string; description: string; role: Role; }
+
+export interface FestivalSummary {
+  id: string; slug: string; name: string; tagline: string; locationName: string;
+  startsAt: string; endsAt: string; status: 'UPCOMING' | 'LIVE' | 'ENDED';
+}
+export interface FestivalDetail extends FestivalSummary {
+  centerLat: number; centerLng: number; defaultZoom: number; bearing: number; emergencyInfo: string;
+}
+export interface ZoneView {
+  id: string; code: string; name: string; kind: ZoneKind; description: string; capacity: number;
+  polygon: LngLat[]; centerLat: number; centerLng: number;
+}
+export interface VenueView {
+  id: string; zoneId: string | null; kind: VenueKind; name: string; description: string | null;
+  lat: number; lng: number; footprint: LngLat[] | null; heightM: number; openHours: string | null;
+}
+export interface ZoneCrowd {
+  zoneId: string; densityPct: number; level: CrowdLevel; peopleEstimate: number; capacity: number;
+  trend: number; source: 'SIMULATED' | 'SENSOR' | 'MANUAL'; recordedAt: string | null;
+}
+export interface ZoneAttention { zoneId: string; activeReports: number; flagged: boolean; }
+export interface MapBundle {
+  festival: FestivalDetail; zones: ZoneView[]; venues: VenueView[]; crowd: ZoneCrowd[]; attention: ZoneAttention[];
+}
+
+export interface EventView { id: number; kind: string; message: string; internal: boolean; actor: string; createdAt: string; }
+export interface MyReport {
+  id: string; festivalId: string; category: ReportCategory; categoryLabel: string; description: string | null;
+  zoneId: string | null; zoneName: string | null; status: ReportStatus; photoUrl: string | null;
+  createdAt: string; updatedAt: string; updates: EventView[];
+}
+export interface MemberRef {
+  id: string; userId: string; name: string; title: string | null; teamId: string; team: string; teamKind: TeamKind; status: MemberStatus;
+}
+export interface AiView {
+  status: 'PENDING' | 'DONE' | 'FALLBACK' | 'FAILED'; category: ReportCategory | null; priority: Priority | null;
+  confidence: number | null; reasoning: string | null; provider: string | null; analyzedAt: string | null;
+}
+export interface OpsReport {
+  id: string; festivalId: string; zoneId: string | null; zoneName: string | null; category: ReportCategory; categoryLabel: string;
+  description: string | null; photoUrl: string | null; lat: number | null; lng: number | null; status: ReportStatus;
+  priority: Priority; effectivePriority: Priority; ai: AiView; duplicateOfId: string | null; duplicateCount: number;
+  assignee: MemberRef | null; reporterName: string; demoData: boolean; createdAt: string; updatedAt: string; resolvedAt: string | null;
+}
+export interface OpsReportDetail { report: OpsReport; events: EventView[]; similar: OpsReport[]; duplicates: OpsReport[]; }
+
+export interface MyHelpRequest {
+  id: string; festivalId: string; kind: HelpKind; kindLabel: string; description: string | null; zoneId: string | null;
+  zoneName: string | null; locationShared: boolean; status: HelpStatus; assignedTeam: string | null;
+  resolutionNote: string | null; createdAt: string; updatedAt: string;
+}
+export interface OpsHelpRequest extends MyHelpRequest {
+  lat: number | null; lng: number | null; priority: Priority; assignedTeamId: string | null; assignee: MemberRef | null;
+  requesterName: string; demoData: boolean; resolvedAt: string | null;
+}
+
+export interface AlertView {
+  id: string; festivalId: string; zoneId: string | null; zoneName: string | null; title: string; message: string;
+  priority: AlertPriority; source: 'MANUAL' | 'AI_ASSISTED' | 'SYSTEM'; active: boolean; publishedAt: string; expiresAt: string | null;
+}
+export interface NotificationView {
+  id: string; kind: 'REPORT_UPDATE' | 'HELP_UPDATE' | 'ALERT' | 'CROWD' | 'SYSTEM'; title: string; body: string;
+  refType: string | null; refId: string | null; read: boolean; createdAt: string;
+}
+
+export interface InsightView {
+  id: string; festivalId: string; zoneId: string | null; zoneName: string | null; kind: InsightKind; severity: Priority;
+  title: string; summary: string; recommendations: string[]; evidence: Record<string, unknown>; provider: string;
+  status: InsightStatus; createdAt: string; updatedAt: string;
+}
+export interface Generated<T> { result: T; provider: string; fallback: boolean; generatedAt: string; }
+export interface ZoneAssessment { severity: Priority; title: string; summary: string; recommendations: string[]; basedOn: string[]; }
+export interface AssistantAnswer { answer: string; basedOn: string[]; suggestedActions: string[]; }
+export interface AlertDraft { title: string; message: string; priority: AlertPriority; }
+export interface FestivalBriefing { headline: string; highlights: string[]; zonesNeedingAttention: string[]; basedOn: string[]; }
+export interface AiStatus { provider: string; claudeConfigured: boolean; model: string | null; serverSideFallback: boolean; }
+export interface ZoneForecast {
+  zoneId: string; zoneName: string; densityPct: number; projectedPct: number; slopePerMin: number;
+  projectedLevel: CrowdLevel; riskScore: number; samples: number;
+}
+
+export interface MemberView {
+  id: string; userId: string; name: string; email: string | null; title: string | null; status: MemberStatus;
+  role: Role; activeAssignments: number; you: boolean;
+}
+export interface TeamView { id: string; name: string; kind: TeamKind; members: MemberView[]; }
+export interface AssignmentView { id: string; status: string; reportId: string | null; helpRequestId: string | null; assignedAt: string; }
+
+export interface Kpis {
+  activeReports: number; openReports: number; inProgressReports: number; urgentReports: number; openHelp: number;
+  resolvedLast24h: number; avgResolutionMin: number | null; staffOnDuty: number; staffAvailable: number; staffBusy: number;
+  attendanceEstimate: number; capacityTotal: number; activeAlerts: number; openInsights: number; duplicatesMerged: number;
+}
+export interface ZoneRow {
+  zoneId: string; name: string; kind: ZoneKind; densityPct: number; level: CrowdLevel; trend: number; peopleEstimate: number;
+  capacity: number; activeReports: number; openHelp: number; flagged: boolean;
+}
+export interface ActivityItem { type: string; title: string; detail: string; severity: Priority; refType: string; refId: string; at: string; }
+export interface Overview {
+  kpis: Kpis; zones: ZoneRow[]; categoriesLast24h: Record<string, number>; activity: ActivityItem[]; crowdSource: string; generatedAt: string;
+}
+export interface Bucket { at: string; counts: Record<string, number>; }
+export interface Analytics {
+  hours: number; reports: Bucket[]; help: Bucket[];
+  crowd: { zoneId: string; name: string; points: { at: string; densityPct: number }[] }[];
+  resolution: { category: string; resolved: number; avgMinutes: number | null }[];
+  zoneRanking: { zoneId: string; name: string; reports: number }[];
+  teams: { teamId: string; team: string; kind: TeamKind; members: number; busy: number; available: number; offDuty: number; completedLast24h: number }[];
+  ai: { analyzed: number; fallback: number; agreed: number; reclassified: number; duplicates: number; insightsLast24h: number; avgConfidence: number | null };
+}
+export interface LostFoundItem {
+  id: string; kind: 'LOST' | 'FOUND'; title: string; description: string | null; zoneId: string | null; zoneName: string | null;
+  photoUrl: string | null; status: 'OPEN' | 'MATCHED' | 'CLAIMED' | 'CLOSED'; matchedItemId: string | null; createdAt: string;
+}
+export interface MatchSuggestion { lostId: string; foundId: string; score: number; reasons: string[]; }
+export interface FeedbackView { rating: number; safetyRating: number | null; comment: string | null; createdAt: string; }
+export interface FeedbackSummary { count: number; averageRating: number | null; averageSafety: number | null; distribution: number[]; recent: FeedbackView[]; }
+
+export interface ApiProblem { status: number; code?: string; detail?: string; fields?: Record<string, string>; }
+
+export const CATEGORY_LABEL: Record<ReportCategory, string> = {
+  CROWDED_AREA: 'Crowded area', LONG_QUEUE: 'Long queue', LOST_ITEM: 'Lost item',
+  INFRASTRUCTURE: 'Infrastructure issue', MEDICAL: 'Medical assistance needed', OTHER: 'Other',
+};
+export const HELP_LABEL: Record<HelpKind, string> = {
+  UNWELL: 'Feeling unwell', INJURY: 'Injury', LOST_PERSON: 'Lost friend or child', UNSAFE: 'I feel unsafe',
+  ACCESSIBILITY: 'Accessibility support', OTHER: 'Other',
+};
+export const STATUS_LABEL: Record<ReportStatus, string> = { OPEN: 'Open', IN_PROGRESS: 'In progress', RESOLVED: 'Resolved', DISMISSED: 'Dismissed' };
+export const HELP_STATUS_LABEL: Record<HelpStatus, string> = { RECEIVED: 'Received', ASSIGNED: 'Assigned', RESOLVED: 'Resolved' };

@@ -32,6 +32,9 @@ server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
   shutdown: graceful
+  # MapLibre ships its worker as an ES module (.mjs); browsers require a JavaScript MIME type for it.
+  mime-mappings:
+    mjs: text/javascript
   error:
     include-stacktrace: never
     include-message: never

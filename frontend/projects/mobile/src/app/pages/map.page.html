@@ -1,0 +1,96 @@
+<div class="screen">
+  @if (store.bundle(); as b) {
+    <sw-festival-map [bundle]="b" [crowd]="store.crowd()" [attention]="store.attention()" [selectedZoneId]="selectedZone()?.id ?? null"
+      [showHeat]="showHeat()" [showVenues]="showVenues()" [userLocation]="location.position()"
+      (zoneSelected)="selectZone($event)" (venueSelected)="selectVenue($event)" />
+  } @else {
+    <div class="loading"><div class="skeleton" style="width:100%;height:100%;border-radius:0"></div></div>
+  }
+
+  <header class="bar glass">
+    <div>
+      <p class="eyebrow">Live crowd map</p>
+      <h1>{{ store.festival()?.name }}</h1>
+    </div>
+    <sw-crowd-legend />
+  </header>
+
+  <div class="quick">
+    <button class="q glass" (click)="findNearest('MEDICAL')"><sw-icon name="heart-pulse" [size]="15" /> Medical</button>
+    <button class="q glass" (click)="findNearest('WATER')"><sw-icon name="droplets" [size]="15" /> Water</button>
+    <button class="q glass" (click)="findNearest('TOILET')"><sw-icon name="toilet" [size]="15" /> Toilets</button>
+    <button class="q glass" (click)="findNearest('INFO')"><sw-icon name="info" [size]="15" /> Info</button>
+  </div>
+
+  <div class="tools">
+    <button class="t glass" [class.on]="showHeat()" (click)="showHeat.set(!showHeat())" aria-label="Toggle crowd heat"><sw-icon name="flame" /></button>
+    <button class="t glass" [class.on]="showVenues()" (click)="showVenues.set(!showVenues())" aria-label="Toggle services"><sw-icon name="layers" /></button>
+    <button class="t glass" (click)="locate()" [disabled]="locating()" aria-label="Show my location"><sw-icon [name]="locating() ? 'loader' : 'locate'" /></button>
+  </div>
+  @if (location.position()?.simulated) { <span class="simloc sim-badge">Demo location</span> }
+
+  @if (selectedZone(); as z) {
+    <section class="sheet glass" [class.open]="expanded()" role="dialog" [attr.aria-label]="z.name">
+      <button class="grab" (click)="expanded.set(!expanded())" aria-label="Expand"><i></i></button>
+      <button class="x" (click)="close()" aria-label="Close"><sw-icon name="x" [size]="18" /></button>
+      <div class="head">
+        <svg class="ring" viewBox="0 0 80 80" aria-hidden="true">
+          <circle cx="40" cy="40" r="34" class="track" />
+          <circle cx="40" cy="40" r="34" class="val" [attr.stroke]="color(zoneCrowd()?.densityPct ?? 0)" [attr.stroke-dasharray]="ringDash()" />
+        </svg>
+        <div class="ringv"><sw-number [value]="zoneCrowd()?.densityPct ?? 0" suffix="%" /></div>
+        <div class="ht">
+          <span class="eyebrow">{{ z.kind }}</span>
+          <h2>{{ z.name }}</h2>
+          @if (zoneCrowd(); as c) {
+            <span class="chip" [class.low]="c.level === 'LOW'" [class.medium]="c.level === 'MEDIUM'" [class.high]="c.level === 'HIGH'">{{ levelLabel[c.level] }}</span>
+          }
+        </div>
+      </div>
+      @if (zoneCrowd(); as c) {
+        <div class="stats">
+          <div><span class="eyebrow">People</span><b class="mono">~{{ compact(c.peopleEstimate) }}</b></div>
+          <div><span class="eyebrow">Capacity</span><b class="mono">{{ compact(c.capacity) }}</b></div>
+          <div><span class="eyebrow">5 min</span><b class="mono" [class.up]="c.trend > 2" [class.down]="c.trend < -2">{{ c.trend > 0 ? '+' : '' }}{{ c.trend }} pts</b></div>
+        </div>
+      }
+      @if (alternatives().length) {
+        <div class="alt">
+          <sw-icon name="route" [size]="16" />
+          <span>More space at {{ alternatives()[0].zone.name }} ({{ alternatives()[0].crowd!.densityPct }}%)</span>
+          <button class="btn sm" (click)="selectZone(alternatives()[0].zone)">Show</button>
+        </div>
+      }
+      <p class="desc muted">{{ z.description }}</p>
+      @if (zoneVenues().length) {
+        <div class="venues">
+          @for (v of zoneVenues(); track v.id) {
+            <button class="v" (click)="selectVenue(v.id)"><span [style.color]="meta[v.kind].color"><sw-icon [name]="meta[v.kind].icon" [size]="15" /></span>{{ v.name }}</button>
+          }
+        </div>
+      }
+      <div class="cta">
+        <button class="btn primary block" (click)="reportHere()"><sw-icon name="triangle-alert" [size]="16" /> Report an issue here</button>
+      </div>
+      <p class="src faint">Density is estimated from simulated sensors for this demo.</p>
+    </section>
+  }
+
+  @if (selectedVenue(); as v) {
+    <section class="sheet glass" role="dialog" [attr.aria-label]="v.name">
+      <button class="x" (click)="close()" aria-label="Close"><sw-icon name="x" [size]="18" /></button>
+      <div class="head venue">
+        <span class="vi" [style.color]="meta[v.kind].color" [style.borderColor]="meta[v.kind].color"><sw-icon [name]="meta[v.kind].icon" [size]="22" /></span>
+        <div class="ht">
+          <span class="eyebrow">{{ meta[v.kind].label }}</span>
+          <h2>{{ v.name }}</h2>
+          @if (v.openHours) { <span class="faint"><sw-icon name="clock" [size]="13" /> {{ v.openHours }}</span> }
+        </div>
+      </div>
+      @if (v.description) { <p class="desc muted">{{ v.description }}</p> }
+      @if (v.kind === 'MEDICAL') {
+        <p class="emerg"><sw-icon name="siren" [size]="16" /> Life-threatening emergency? Call <a href="tel:112">112</a> first.</p>
+      }
+    </section>
+  }
+</div>

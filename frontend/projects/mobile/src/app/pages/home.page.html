@@ -1,0 +1,90 @@
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content /></ion-refresher>
+  <div class="page-pad">
+    <header class="top">
+      <div>
+        <p class="eyebrow">{{ greeting() }}, {{ firstName() }}</p>
+        <h1>{{ store.festival()?.name ?? 'Loading…' }}</h1>
+      </div>
+      <span class="live"><span class="dot pulse"></span> LIVE</span>
+    </header>
+
+    @if (store.error()) {
+      <div class="panel err"><sw-icon name="circle-alert" /> {{ store.error() }} <button class="btn sm" (click)="store.ensureLoaded(true)">Retry</button></div>
+    }
+
+    @for (a of store.alerts(); track a.id) {
+      <article class="alert" [class.critical]="a.priority === 'CRITICAL'" [class.info]="a.priority === 'INFO'">
+        <sw-icon name="megaphone" />
+        <div>
+          <div class="at">{{ a.title }} <span class="faint">· {{ a.publishedAt | ago }}</span></div>
+          <p>{{ a.message }}</p>
+        </div>
+      </article>
+    }
+
+    <a class="mapcard panel" routerLink="/map" aria-label="Open the live map">
+      @if (store.bundle(); as b) {
+        <sw-festival-map [bundle]="b" [crowd]="store.crowd()" [attention]="store.attention()" [compact]="true" [interactive]="false" [showVenues]="false" [pitch]="48" />
+      } @else {
+        <div class="skeleton fill"></div>
+      }
+      <div class="overlay">
+        <div class="stat">
+          <span class="eyebrow">On site now</span>
+          <strong><sw-number [value]="attendance()" /></strong>
+          <span class="faint">estimated people</span>
+        </div>
+        <sw-crowd-legend />
+      </div>
+      <span class="open">Open map <sw-icon name="arrow-up-right" [size]="15" /></span>
+    </a>
+
+    <div class="actions">
+      <a routerLink="/report" class="act"><span class="ic cyan"><sw-icon name="triangle-alert" /></span><b>Report issue</b><small>Crowd, queue, broken…</small></a>
+      <a routerLink="/help" class="act"><span class="ic red"><sw-icon name="hand-heart" /></span><b>Request help</b><small>Staff come to you</small></a>
+      <a routerLink="/lost-found" class="act"><span class="ic yellow"><sw-icon name="package-search" /></span><b>Lost & found</b><small>Report or search</small></a>
+      <a routerLink="/emergency" class="act"><span class="ic violet"><sw-icon name="siren" /></span><b>Emergency</b><small>112 & medical tent</small></a>
+    </div>
+
+    @if (activeItems().length) {
+      <div class="section-title"><h2>Your active requests</h2></div>
+      @for (i of activeItems(); track i.id) {
+        <a class="track panel" [routerLink]="i.kind === 'report' ? ['/reports', i.id] : ['/inbox']">
+          <span class="ic" [class.red]="i.kind === 'help'"><sw-icon [name]="i.kind === 'help' ? 'hand-heart' : 'triangle-alert'" /></span>
+          <div class="grow">
+            <b>{{ i.title }}</b>
+            <span class="faint">{{ i.zone ?? 'Festival' }} · updated {{ i.at | ago }}</span>
+          </div>
+          <span class="chip" [class.yellow]="i.s === 'OPEN' || i.s === 'RECEIVED'" [class.cyan]="i.s === 'IN_PROGRESS' || i.s === 'ASSIGNED'">{{ i.status }}</span>
+        </a>
+      }
+    }
+
+    <div class="section-title"><h2>Most space right now</h2><a routerLink="/map">Map</a></div>
+    <div class="zones panel">
+      @for (x of quietest(); track x.zone.id) {
+        <div class="zrow">
+          <div class="zn"><b>{{ x.zone.name }}</b><span class="faint">{{ levelLabel[x.crowd!.level] }}</span></div>
+          <div class="bar"><i [style.width.%]="x.crowd!.densityPct" [style.background]="color(x.crowd!.densityPct)"></i></div>
+          <span class="pct mono">{{ x.crowd!.densityPct }}%</span>
+        </div>
+      }
+    </div>
+
+    <div class="section-title"><h2>Busiest areas</h2><span class="sim-badge">Simulated sensors</span></div>
+    <div class="zones panel">
+      @for (x of busiest(); track x.zone.id) {
+        <div class="zrow">
+          <div class="zn"><b>{{ x.zone.name }}</b>
+            <span class="faint">~{{ compact(x.crowd!.peopleEstimate) }} people
+              @if (x.crowd!.trend >= 3) { · <span class="up">rising</span> } @else if (x.crowd!.trend <= -3) { · <span class="down">easing</span> }</span></div>
+          <div class="bar"><i [style.width.%]="x.crowd!.densityPct" [style.background]="color(x.crowd!.densityPct)"></i></div>
+          <span class="pct mono">{{ x.crowd!.densityPct }}%</span>
+        </div>
+      } @empty {
+        <div class="skeleton" style="height: 90px"></div>
+      }
+    </div>
+  </div>
+</ion-content>

@@ -1,0 +1,6 @@
+.auth { display: flex; flex-direction: column; gap: 14px; padding: calc(env(safe-area-inset-top, 0px) + 18px) 22px 32px; }
+.back { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--sw-surface-2); border: 1px solid var(--sw-line); color: var(--sw-text); margin-bottom: 14px; }
+h1 { font-size: 30px; margin-top: 14px; }
+form { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.form-error { display: flex; gap: 8px; align-items: center; color: #ffb3c1; background: rgba(255, 77, 109, 0.1); border: 1px solid rgba(255, 77, 109, 0.3); padding: 10px 12px; border-radius: 11px; font-size: 13.5px; }
+.alt { text-align: center; color: var(--sw-text-2); font-size: 14px; margin-top: 8px; }

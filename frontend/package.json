@@ -6,7 +6,11 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "start:mobile": "ng serve mobile",
+    "start:control": "ng serve control",
+    "build:all": "ng build mobile && ng build control",
+    "build:spring": "npm run build:all && node scripts/copy-to-spring.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -17,10 +21,19 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@ionic/angular": "^9.1.0",
+    "@stomp/stompjs": "^7.5.0",
+    "lucide": "^1.91.0",
+    "maplibre-gl": "^6.22.0",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "zone.js": "^0.16.4"
   },
   "devDependencies": {
+    "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.0",
     "prettier": "^3.8.1",

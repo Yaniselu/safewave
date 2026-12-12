@@ -1,0 +1,92 @@
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { Client, IMessage, StompSubscription } from '@stomp/stompjs';
+import { Observable, Subject, filter, map } from 'rxjs';
+import { AuthService } from '../api/auth.service';
+
+export interface Envelope<T = unknown> { type: string; data: T; at: string; }
+export type ConnectionState = 'connecting' | 'online' | 'offline';
+
+/**
+ * One STOMP connection per app. Authenticates on CONNECT with the current access token and
+ * re-subscribes after reconnects. The server decides which topics a user may subscribe to.
+ */
+@Injectable({ providedIn: 'root' })
+export class RealtimeService {
+  private readonly auth = inject(AuthService);
+  private readonly events = new Subject<Envelope>();
+  private client: Client | null = null;
+  private readonly wanted = new Set<string>();
+  private readonly active = new Map<string, StompSubscription>();
+  readonly state = signal<ConnectionState>('offline');
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.disconnect());
+  }
+
+  connect() {
+    if (this.client) return;
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    this.client = new Client({
+      brokerURL: url,
+      reconnectDelay: 3000,
+      heartbeatIncoming: 20000,
+      heartbeatOutgoing: 20000,
+      beforeConnect: async (c) => {
+        this.state.set('connecting');
+        if (this.auth.tokenExpiresSoon()) await this.auth.refresh();
+        c.connectHeaders = { Authorization: `Bearer ${this.auth.token() ?? ''}` };
+      },
+      onConnect: () => {
+        this.state.set('online');
+        this.active.clear();
+        this.wanted.forEach((d) => this.doSubscribe(d));
+      },
+      onWebSocketClose: () => this.state.set('offline'),
+      onStompError: () => this.state.set('offline'),
+    });
+    this.client.activate();
+  }
+
+  disconnect() {
+    this.client?.deactivate();
+    this.client = null;
+    this.active.clear();
+    this.wanted.clear();
+    this.state.set('offline');
+  }
+
+  watchFestival(festivalId: string, ops: boolean) {
+    this.subscribe(`/topic/festival.${festivalId}.public`);
+    if (ops) this.subscribe(`/topic/festival.${festivalId}.ops`);
+    this.subscribe('/user/queue/notifications');
+  }
+
+  unwatchAll() {
+    this.active.forEach((s) => s.unsubscribe());
+    this.active.clear();
+    this.wanted.clear();
+  }
+
+  on<T = unknown>(...types: string[]): Observable<Envelope<T>> {
+    return this.events.pipe(filter((e) => types.includes(e.type)), map((e) => e as Envelope<T>));
+  }
+
+  all(): Observable<Envelope> {
+    return this.events.asObservable();
+  }
+
+  private subscribe(destination: string) {
+    this.wanted.add(destination);
+    if (this.client?.connected) this.doSubscribe(destination);
+  }
+
+  private doSubscribe(destination: string) {
+    if (!this.client || this.active.has(destination)) return;
+    const sub = this.client.subscribe(destination, (msg: IMessage) => {
+      try {
+        this.events.next(JSON.parse(msg.body) as Envelope);
+      } catch { /* ignore malformed frames */ }
+    });
+    this.active.set(destination, sub);
+  }
+}
