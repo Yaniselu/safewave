@@ -3,8 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, AuthService, IconComponent, MyReport, STATUS_LABEL, TimeAgoPipe, ToastService, errorMessage, preparePhoto } from '@sw/shared';
+import { ApiService, AuthService, IconComponent, MyReport, STATUS_LABEL, TimeAgoPipe, ToastService, errorMessage, preparePhoto , SecureSrcDirective } from '@sw/shared';
 import { FestivalStore } from '../core/festival.store';
+import { RewardsStore } from '../rewards/rewards.store';
 
 const BYSA = { license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' };
 /** Photos used on the sign-in and intro screens (see docs/PHOTO-CREDITS.md). */
@@ -19,15 +20,15 @@ const PHOTO_CREDITS = [
 
 @Component({
   selector: 'sw-profile',
-  imports: [IonContent, FormsModule, RouterLink, IconComponent, TimeAgoPipe],
+  imports: [IonContent, FormsModule, RouterLink, IconComponent, SecureSrcDirective, TimeAgoPipe],
   template: `
     <ion-content>
       <div class="page-pad">
         <div class="me">
-          <label class="avatar" aria-label="Change profile photo">
-            @if (auth.user()?.avatarUrl) { <img [src]="auth.user()!.avatarUrl" alt="" /> } @else { <span>{{ initials() }}</span> }
+          <label class="avatar" [class.framed]="!!rewards.frame()" [style.--frame]="rewards.frame()" aria-label="Change profile photo">
+            @if (auth.user()?.avatarUrl) { <img [swSecureSrc]="auth.user()!.avatarUrl" alt="" /> } @else { <span>{{ initials() }}</span> }
             <input type="file" accept="image/jpeg,image/png" (change)="avatar($event)" hidden />
-            <i><sw-icon name="camera" [size]="13" /></i>
+            <i>@if (uploading()) { <sw-icon name="loader" class="spin" [size]="13" /> } @else { <sw-icon name="camera" [size]="13" /> }</i>
           </label>
           <div class="grow">
             @if (editing()) {
@@ -45,6 +46,22 @@ const PHOTO_CREDITS = [
           <a class="btn sm" routerLink="/festivals">Change</a>
         </div>
 
+        @if (rewards.state(); as rw) {
+          <a class="panel rw" routerLink="/rewards">
+            <div class="rw-top">
+              <span><small class="faint">Points</small><b>{{ rw.balance }}<i>/ {{ rw.max }}</i></b></span>
+              <span><small class="faint">Streak</small><b><sw-icon name="flame" [size]="15" /> {{ rw.streak }}</b></span>
+              <span><small class="faint">Badges</small><b>{{ rewards.earnedBadges() }}<i>/ {{ rw.badges.length }}</i></b></span>
+              <sw-icon name="chevron-right" class="r" />
+            </div>
+            @if (earned().length) {
+              <div class="medals">@for (b of earned(); track b.id) { <span class="md" [attr.title]="b.title"><sw-icon [name]="b.icon" [size]="15" /></span> }</div>
+            } @else {
+              <small class="faint">Check in daily, spin the wheel and collect badges.</small>
+            }
+          </a>
+        }
+
         <a class="panel tk" routerLink="/ticket" [class.ok]="!!store.ticket()">
           <sw-icon [name]="store.ticket() ? 'badge-check' : 'qr-code'" />
           <div class="grow"><b>{{ store.ticket() ? store.ticket()!.ticketType : 'Verify your ticket' }}</b>
@@ -53,6 +70,7 @@ const PHOTO_CREDITS = [
         </a>
 
         <nav class="menu panel">
+          <a routerLink="/rewards"><sw-icon name="gift" /> Rewards & shop @if (rewards.pending()) { <b class="cnt">1</b> } <sw-icon name="chevron-right" class="r" /></a>
           <a routerLink="/inbox"><sw-icon name="bell" /> Inbox @if (store.unread() > 0) { <b class="cnt">{{ store.unread() }}</b> } <sw-icon name="chevron-right" class="r" /></a>
           @if (staff()) { <a routerLink="/tasks"><sw-icon name="list-todo" /> Field tasks <sw-icon name="chevron-right" class="r" /></a> }
           <a routerLink="/lost-found"><sw-icon name="package-search" /> Lost & found <sw-icon name="chevron-right" class="r" /></a>
@@ -114,6 +132,20 @@ const PHOTO_CREDITS = [
     .ghost { background: none; border: 0; color: var(--sw-text-3); cursor: pointer; padding: 4px; }
     .edit { display: flex; gap: 8px; } .edit input { flex: 1; min-width: 0; background: var(--sw-bg-2); border: 1px solid var(--sw-line-strong); color: var(--sw-text); border-radius: 999px; padding: 9px 14px; font: inherit; }
     .avatar { position: relative; width: 66px; height: 66px; border-radius: 50%; background: var(--sw-lime); display: grid; place-items: center; cursor: pointer; flex: none; }
+        .avatar.framed::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: var(--frame); pointer-events: none;
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); animation: sw-ring-turn 8s linear infinite; }
+    @keyframes sw-ring-turn { to { transform: rotate(360deg); } }
+    .rw { display: grid; gap: 12px; padding: 14px 16px; color: var(--sw-text); margin-top: 12px; }
+    .rw-top { display: flex; align-items: center; gap: 18px; }
+    .rw-top > span { display: grid; gap: 2px; }
+    .rw-top b { display: inline-flex; align-items: center; gap: 4px; font: 720 18px/1.1 var(--sw-font-display); }
+    .rw-top b i { font-style: normal; font-size: 12px; color: var(--sw-text-3); font-weight: 500; }
+    .rw-top .r { margin-left: auto; color: var(--sw-text-3); }
+    .rw-top sw-icon[name=flame] { color: #ff9a5a; }
+    .medals { display: flex; gap: 6px; flex-wrap: wrap; }
+    .md { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #151a02;
+      background: radial-gradient(circle at 35% 30%, #f4ff9a, var(--sw-lime) 55%, #8fb31b); }
+    @media (prefers-reduced-motion: reduce) { .avatar.framed::before { animation: none; } }
     .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; } .avatar span { font: 750 22px/1 var(--sw-font-display); color: #151a02; }
     .avatar i { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; background: var(--sw-surface-3); display: grid; place-items: center; border: 2px solid #1a1b1d; }
     .fest { display: flex; justify-content: space-between; align-items: center; padding: 14px; margin-bottom: 12px; } .fest div { display: flex; flex-direction: column; gap: 2px; }
@@ -148,10 +180,14 @@ export class ProfilePage implements OnInit {
   readonly label = STATUS_LABEL;
   readonly staff = computed(() => this.auth.hasRole('STAFF', 'MANAGER', 'ADMIN'));
   readonly confirmDelete = signal(false);
+  readonly uploading = signal(false);
+  readonly rewards = inject(RewardsStore);
+  readonly earned = computed(() => (this.rewards.state()?.badges ?? []).filter((b) => b.earnedAt).slice(0, 8));
   readonly deleting = signal(false);
   readonly deleteError = signal<string | null>(null);
 
   ngOnInit() {
+    this.rewards.load(true);
     firstValueFrom(this.api.myReports()).then((r) => this.reports.set(r)).catch(() => undefined);
   }
 
@@ -169,13 +205,18 @@ export class ProfilePage implements OnInit {
   }
 
   async avatar(ev: Event) {
-    const f = (ev.target as HTMLInputElement).files?.[0];
+    const input = ev.target as HTMLInputElement;
+    const f = input.files?.[0];
+    // Clear the input so picking the same file again still fires (change) next time.
+    input.value = '';
     if (!f) return;
+    this.uploading.set(true);
     try {
       const blob = await preparePhoto(f, 512);
       this.auth.setUser(await firstValueFrom(this.api.uploadAvatar(blob)));
       this.toast.success('Profile photo updated');
     } catch (e) { this.toast.error('Could not update photo', e instanceof Error && !('status' in e) ? e.message : errorMessage(e)); }
+    finally { this.uploading.set(false); }
   }
 
   /** In-app account deletion (App Store guideline 5.1.1(v)). */
@@ -185,6 +226,7 @@ export class ProfilePage implements OnInit {
     try {
       await this.auth.deleteAccount();
       this.store.reset();
+      this.rewards.reset();
       this.toast.success('Your account was deleted');
       this.router.navigateByUrl('/welcome', { replaceUrl: true });
     } catch (e) {
@@ -197,6 +239,7 @@ export class ProfilePage implements OnInit {
   async logout() {
     await this.auth.logout();
     this.store.reset();
+    this.rewards.reset();
     this.router.navigateByUrl('/welcome', { replaceUrl: true });
   }
 }

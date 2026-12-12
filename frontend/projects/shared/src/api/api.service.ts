@@ -18,6 +18,15 @@ export class ApiService {
     return this.http.post<M.UserView>('/api/me/avatar', fd);
   }
   festivals() { return this.http.get<M.FestivalSummary[]>('/api/festivals'); }
+
+  // ----- rewards
+  rewards() { return this.http.get<M.RewardsState>('/api/me/rewards'); }
+  checkIn() { return this.http.post<M.CheckInResult>('/api/me/rewards/check-in', {}); }
+  spin() { return this.http.post<M.SpinResult>('/api/me/rewards/spin', {}); }
+  rewardActivity(mission: 'VIEW_MAP' | 'PLAN_ROUTE') { return this.http.post<M.RewardsState>('/api/me/rewards/activity', { mission }); }
+  buyReward(item: string) { return this.http.post<M.PurchaseResult>(`/api/me/rewards/shop/${encodeURIComponent(item)}`, {}); }
+  equipFrame(frame: string | null) { return this.http.put<M.RewardsState>('/api/me/rewards/frame', { frame }); }
+  redeemVoucher(code: string) { return this.http.post<M.RedeemResult>('/api/ops/rewards/redeem', { code }); }
   map(festivalId: string) { return this.http.get<M.MapBundle>(`/api/festivals/${festivalId}/map`); }
   crowd(festivalId: string) { return this.http.get<M.ZoneCrowd[]>(`/api/festivals/${festivalId}/crowd`); }
   activeAlerts(festivalId: string) { return this.http.get<M.AlertView[]>(`/api/festivals/${festivalId}/alerts`); }

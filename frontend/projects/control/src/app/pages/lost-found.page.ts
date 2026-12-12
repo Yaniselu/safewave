@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, IconComponent, LostFoundItem, MatchSuggestion, TimeAgoPipe, ToastService, errorMessage } from '@sw/shared';
+import { ApiService, IconComponent, LostFoundItem, MatchSuggestion, TimeAgoPipe, ToastService, errorMessage , SecureSrcDirective } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
 @Component({
   selector: 'sw-lost-found-ops',
-  imports: [IconComponent, TimeAgoPipe],
+  imports: [IconComponent, SecureSrcDirective, TimeAgoPipe],
   template: `
     <div class="page">
       <div class="page-title"><div><p class="eyebrow">Participant items</p><h1>Lost & found</h1>
@@ -19,9 +19,9 @@ import { OpsStore } from '../core/ops.store';
             @for (s of suggestions(); track s.lostId + s.foundId) {
               @if (byId(s.lostId); as l) { @if (byId(s.foundId); as f) {
                 <div class="match">
-                  <div class="it">@if (l.photoUrl) { <img [src]="l.photoUrl" alt="" /> } <div><span class="chip yellow sm">Lost</span><b>{{ l.title }}</b><small class="faint">{{ l.zoneName ?? '—' }} · {{ l.createdAt | ago }}</small></div></div>
+                  <div class="it">@if (l.photoUrl) { <img [swSecureSrc]="l.photoUrl" alt="" /> } <div><span class="chip yellow sm">Lost</span><b>{{ l.title }}</b><small class="faint">{{ l.zoneName ?? '—' }} · {{ l.createdAt | ago }}</small></div></div>
                   <div class="score"><span class="mono">{{ (s.score > 1 ? s.score : s.score * 100).toFixed(0) }}%</span><sw-icon name="arrow-right" [size]="14" /></div>
-                  <div class="it">@if (f.photoUrl) { <img [src]="f.photoUrl" alt="" /> } <div><span class="chip green sm">Found</span><b>{{ f.title }}</b><small class="faint">{{ f.zoneName ?? '—' }} · {{ f.createdAt | ago }}</small></div></div>
+                  <div class="it">@if (f.photoUrl) { <img [swSecureSrc]="f.photoUrl" alt="" /> } <div><span class="chip green sm">Found</span><b>{{ f.title }}</b><small class="faint">{{ f.zoneName ?? '—' }} · {{ f.createdAt | ago }}</small></div></div>
                   <div class="why">@for (r of s.reasons; track $index) { <span class="chip violet sm">{{ r }}</span> }</div>
                   <button class="btn primary sm" (click)="match(s)" [disabled]="busy()">Confirm match</button>
                 </div>
@@ -35,7 +35,7 @@ import { OpsStore } from '../core/ops.store';
               <div class="card-head"><h2>{{ col.kind === 'LOST' ? 'Reported lost' : 'Handed in / found' }}</h2><span class="sub">{{ col.items.length }}</span></div>
               @for (i of col.items; track i.id) {
                 <div class="row">
-                  @if (i.photoUrl) { <img [src]="i.photoUrl" alt="" loading="lazy" /> } @else { <span class="ph"><sw-icon name="package" [size]="16" /></span> }
+                  @if (i.photoUrl) { <img [swSecureSrc]="i.photoUrl" alt="" loading="lazy" /> } @else { <span class="ph"><sw-icon name="package" [size]="16" /></span> }
                   <div class="grow"><b>{{ i.title }}</b><small>{{ i.description || '—' }}</small><small class="faint">{{ i.zoneName ?? 'Unknown zone' }} · {{ i.createdAt | ago }}</small></div>
                   <span class="chip sm" [class.green]="i.status === 'CLAIMED'" [class.cyan]="i.status === 'MATCHED'">{{ i.status.toLowerCase() }}</span>
                   @if (i.status === 'MATCHED') { <button class="btn ghost sm" (click)="setStatus(i, 'CLAIMED')">Returned</button> }

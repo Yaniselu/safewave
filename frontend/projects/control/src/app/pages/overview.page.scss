@@ -94,7 +94,7 @@ a.stat:hover { background: var(--sw-surface-2); border-color: var(--sw-line-stro
 .clear { align-self: flex-start; }
 
 // ---------- 4 · Map
-.map-wrap { position: relative; height: 430px; border-radius: 18px; overflow: hidden; border: 1px solid var(--sw-line); flex: 1; }
+.map-wrap { position: relative; height: 430px; min-height: 430px; border-radius: 18px; overflow: hidden; border: 1px solid var(--sw-line); flex: 1 0 auto; }
 .map-wrap sw-festival-map, .map-wrap .fill { position: absolute; inset: 0; }
 .map-wrap .fill { border-radius: 0; }
 .map-over { position: absolute; left: 12px; bottom: 12px; z-index: 2; padding: 10px 12px; border-radius: 16px; }

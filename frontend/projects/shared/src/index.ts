@@ -16,3 +16,5 @@ export * from './ui/format';
 export * from './ui/media';
 export * from './ui/brand.component';
 export * from './ui/reveal.directive';
+export * from './ui/secure-src.directive';
+export { ICONS } from './ui/icons';

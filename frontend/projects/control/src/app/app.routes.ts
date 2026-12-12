@@ -17,6 +17,7 @@ export const routes: Routes = [
       { path: 'team', title: 'Team · SAFEWAVE Control', loadComponent: () => import('./pages/team.page').then((m) => m.TeamPage) },
       { path: 'analytics', title: 'Analytics · SAFEWAVE Control', loadComponent: () => import('./pages/analytics.page').then((m) => m.AnalyticsPage) },
       { path: 'lost-found', title: 'Lost & found · SAFEWAVE Control', loadComponent: () => import('./pages/lost-found.page').then((m) => m.LostFoundOpsPage) },
+      { path: 'vouchers', title: 'Vouchers · SAFEWAVE Control', loadComponent: () => import('./pages/vouchers.page').then((m) => m.VouchersPage) },
       { path: 'assistant', title: 'AI assistant · SAFEWAVE Control', loadComponent: () => import('./pages/assistant.page').then((m) => m.AssistantPage) },
       { path: 'lineup', title: 'Line-up · SAFEWAVE Control', loadComponent: () => import('./pages/lineup.page').then((m) => m.LineupAdminPage) },
       { path: 'safety', title: 'Safety · SAFEWAVE Control', loadComponent: () => import('./pages/safety.page').then((m) => m.SafetyPage) },

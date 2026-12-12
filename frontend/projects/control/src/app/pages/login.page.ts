@@ -1,117 +1,184 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AuthService, BrandComponent, DemoAccount, IconComponent, errorMessage } from '@sw/shared';
+import { firstValueFrom } from 'rxjs';
+import { MapBackdropComponent } from '@sw/shared/map';
+import { ApiService, AuthService, BrandComponent, DemoAccount, FestivalSummary, IconComponent, errorMessage } from '@sw/shared';
 
+/**
+ * Control room sign-in over a slowly orbiting 3D view of the real festival town. The sign-in
+ * form sits on the dark side of the gradient: password reveal, caps-lock hint, and the demo
+ * accounts when the server runs in demo mode.
+ */
 @Component({
   selector: 'sw-login',
-  imports: [ReactiveFormsModule, BrandComponent, IconComponent],
+  imports: [ReactiveFormsModule, BrandComponent, IconComponent, MapBackdropComponent],
   template: `
-    <div class="wrap">
-      <section class="hero">
-        <sw-brand [size]="30" sub="Control" />
-        <div class="copy">
-          <p class="eyebrow">Festival operations</p>
-          <h1>See problems forming.<br /><span>Act before they spread.</span></h1>
-          <p class="muted">Live crowd density, participant reports and help requests in one control room — with AI that triages and
-            explains, while your team stays in charge of every decision.</p>
-          <ul>
-            <li><sw-icon name="activity" [size]="16" /> Realtime crowd map and incident feed</li>
-            <li><sw-icon name="brain" [size]="16" /> AI classification, duplicate detection and risk forecasts</li>
-            <li><sw-icon name="shield-check" [size]="16" /> Role-based access, audited actions</li>
-          </ul>
-        </div>
-        <div class="pulse-grid" aria-hidden="true">
-          @for (c of cells; track $index) { <i [style.background]="c.color" [style.animation-delay]="c.delay"></i> }
-        </div>
-      </section>
+    <sw-map-backdrop aria-hidden="true" />
+    <div class="shade" aria-hidden="true"></div>
 
-      <section class="form-side">
-        <form class="panel glass box" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <h2>Sign in to Control</h2>
-          <p class="faint sm">For festival staff and organizers only.</p>
-          <label class="field">
-            <span>Work email</span>
-            <input type="email" formControlName="email" autocomplete="username" [attr.aria-invalid]="invalid('email')" />
+    <main class="wrap">
+      <section class="panel-side">
+        <sw-brand [size]="28" sub="Control" />
+
+        <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <p class="eyebrow-l"><span></span> Festival control room</p>
+          <h1>Welcome back.</h1>
+          <p class="lead">Sign in to watch crowds, reports and help requests live.</p>
+
+          <label class="fld" [class.bad]="invalid('email')">
+            <span class="lb">Work email</span>
+            <span class="in"><sw-icon name="mail" [size]="17" />
+              <input type="email" formControlName="email" autocomplete="username" placeholder="name@festival.ro" [attr.aria-invalid]="invalid('email')" /></span>
             @if (invalid('email')) { <span class="error">Enter a valid email address.</span> }
           </label>
-          <label class="field">
-            <span>Password</span>
-            <input type="password" formControlName="password" autocomplete="current-password" [attr.aria-invalid]="invalid('password')" />
+          <label class="fld" [class.bad]="invalid('password')">
+            <span class="lb">Password</span>
+            <span class="in"><sw-icon name="lock" [size]="17" />
+              <input [type]="reveal() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Your password"
+                     (keyup)="caps($event)" (keydown)="caps($event)" [attr.aria-invalid]="invalid('password')" />
+              <button type="button" class="eye" (click)="reveal.set(!reveal())" [attr.aria-label]="reveal() ? 'Hide password' : 'Show password'">
+                <sw-icon [name]="reveal() ? 'eye-off' : 'eye'" [size]="17" />
+              </button></span>
+            @if (capsOn()) { <span class="hint"><sw-icon name="triangle-alert" [size]="13" /> Caps Lock is on</span> }
             @if (invalid('password')) { <span class="error">Enter your password.</span> }
           </label>
-          @if (error()) { <p class="err" role="alert"><sw-icon name="circle-alert" [size]="15" /> {{ error() }}</p> }
-          <button class="btn primary lg block" type="submit" [disabled]="busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
+
+          @if (error()) { <p class="err" role="alert"><sw-icon name="circle-alert" [size]="16" /> {{ error() }}</p> }
+          <button class="btn primary lg block go" type="submit" [disabled]="busy()">
+            @if (busy()) { <sw-icon name="loader" class="spin" [size]="18" /> Signing in… } @else { Sign in <sw-icon name="arrow-right" [size]="17" /> }
+          </button>
 
           @if (demo().length) {
             <div class="demo">
-              <div class="sep"><span>Hackathon demo</span></div>
-              @for (d of demo(); track d.key) {
-                <button type="button" class="acct" (click)="demoLogin(d)" [disabled]="busy()">
-                  <span class="av">{{ d.label.charAt(0) }}</span>
-                  <span class="t"><b>{{ d.label }}</b><small>{{ d.description }}</small></span>
-                  <sw-icon name="arrow-right" [size]="16" />
-                </button>
-              }
+              <p class="sep">Or try a demo account</p>
+              <div class="accts">
+                @for (d of demo(); track d.key) {
+                  <button type="button" class="acct" (click)="demoLogin(d)" [disabled]="busy()">
+                    <span class="av" [style.--h]="hue(d.key)">{{ d.label.charAt(0) }}</span>
+                    <span class="t"><b>{{ name(d.label) }}</b><small>{{ role(d.label) }}</small></span>
+                    <sw-icon name="arrow-right" [size]="15" class="ar" />
+                  </button>
+                }
+              </div>
             </div>
           }
         </form>
+
+        <p class="foot"><sw-icon name="shield-check" [size]="14" /> Staff and organizers only · every action is audited</p>
       </section>
-    </div>
+
+      <aside class="live" aria-hidden="true">
+        @if (festival(); as f) {
+          <div class="chip-live" [class.on]="f.status === 'LIVE'">
+            <span class="dot"></span><b>{{ f.status === 'LIVE' ? 'LIVE' : f.status === 'UPCOMING' ? 'SOON' : 'ENDED' }}</b>
+            <span class="sepv"></span><span>{{ f.name }}</span><span class="sepv"></span><span class="clock">{{ clock() }}</span>
+          </div>
+        }
+        <p class="cap">{{ festival()?.locationName ?? 'Costinești, Constanța' }} · map © OpenStreetMap contributors</p>
+      </aside>
+    </main>
   `,
   styles: [`
-    .wrap { min-height: 100vh; display: grid; grid-template-columns: 1.15fr 1fr; }
-    .hero { position: relative; padding: 40px 56px; display: flex; flex-direction: column; overflow: hidden; }
-    .copy { margin: auto 0; max-width: 520px; position: relative; z-index: 1; }
-    h1 { font-size: clamp(32px, 3.4vw, 50px); line-height: 1.04; letter-spacing: -0.03em; margin: 12px 0 18px; }
-    h1 span { background: linear-gradient(90deg, #d6f33c, #f3f4ef); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .copy > p { font-size: 15.5px; line-height: 1.6; }
-    ul { list-style: none; padding: 0; margin: 26px 0 0; display: flex; flex-direction: column; gap: 10px; color: var(--sw-text-2); font-size: 14px; }
-    li { display: flex; gap: 10px; align-items: center; } li sw-icon { color: var(--sw-cyan); }
-    .pulse-grid { position: absolute; right: -40px; bottom: -40px; display: grid; grid-template-columns: repeat(14, 22px); gap: 6px; opacity: .55; transform: perspective(700px) rotateX(55deg) rotateZ(-30deg); }
-    .pulse-grid i { width: 22px; height: 22px; border-radius: 5px; animation: glow 3.2s ease-in-out infinite; }
-    @keyframes glow { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
-    .form-side { display: grid; place-items: center; padding: 32px; }
-    .box { width: min(440px, 100%); padding: 30px; border-radius: var(--sw-radius-l); display: flex; flex-direction: column; gap: 14px; }
-    h2 { font-size: 21px; } .sm { font-size: 13px; margin-top: -8px; }
-    .err { display: flex; gap: 6px; align-items: center; color: #ff98aa; font-size: 13.5px; }
-    .sep { display: flex; align-items: center; gap: 10px; color: var(--sw-text-3); font: 600 11px var(--sw-font-mono); text-transform: uppercase; letter-spacing: .1em; margin: 6px 0 10px; }
-    .sep::before, .sep::after { content: ''; flex: 1; height: 1px; background: var(--sw-line); }
-    .demo { display: flex; flex-direction: column; gap: 8px; }
-    .acct { display: flex; align-items: center; gap: 12px; padding: 7px 16px 7px 7px; border-radius: 999px; border: 1px solid var(--sw-line); background: var(--sw-surface); color: var(--sw-text); cursor: pointer; text-align: left; transition: border-color .15s; }
-    .acct:hover:not(:disabled) { border-color: rgba(214, 243, 60, .45); background: var(--sw-surface-2); }
-    .acct:hover:not(:disabled) .av { background: var(--sw-lime); color: var(--sw-accent-ink); }
-    .acct .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--sw-surface-3); flex: none; font: 700 13px var(--sw-font-display); }
-    .acct .t { flex: 1; display: flex; flex-direction: column; } .acct b { font-size: 13.5px; } .acct small { font-size: 12px; color: var(--sw-text-3); }
-    @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } .hero { display: none; } }
+    :host { display: block; position: relative; z-index: 1; min-height: 100vh; overflow: hidden; background: #0b0c0e; }
+    sw-map-backdrop { position: fixed; }
+    .shade { position: fixed; inset: 0; pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(9,10,12,.97) 0%, rgba(9,10,12,.92) 30%, rgba(9,10,12,.55) 50%, rgba(9,10,12,.12) 72%, rgba(9,10,12,.3) 100%),
+        linear-gradient(0deg, rgba(9,10,12,.85) 0%, transparent 30%); }
+    .wrap { position: relative; min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 520px) 1fr; }
+    .panel-side { display: flex; flex-direction: column; padding: 40px 56px 32px; gap: 24px; }
+    .form { margin: auto 0; display: flex; flex-direction: column; gap: 16px; max-width: 400px; width: 100%; }
+    .eyebrow-l { display: inline-flex; align-items: center; gap: 10px; font: 600 12px var(--sw-font); letter-spacing: .14em; text-transform: uppercase; color: var(--sw-lime); }
+    .eyebrow-l span { width: 22px; height: 2px; background: var(--sw-lime); border-radius: 2px; }
+    h1 { font-size: 44px; line-height: 1.02; letter-spacing: -0.04em; font-weight: 640; margin-top: -4px; }
+    .lead { color: var(--sw-text-2); font-size: 15px; line-height: 1.5; margin: -6px 0 8px; }
+    .fld { display: flex; flex-direction: column; gap: 7px; }
+    .lb { font-size: 13px; font-weight: 540; color: var(--sw-text-2); }
+    .in { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 16px; border-radius: 14px; background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.14); color: var(--sw-text-3); transition: border-color .2s, box-shadow .2s, background .2s; }
+    .in:focus-within { border-color: rgba(var(--sw-lime-rgb), .75); box-shadow: 0 0 0 4px rgba(var(--sw-lime-rgb), .12); background: rgba(255,255,255,.07); color: var(--sw-lime); }
+    .bad .in { border-color: rgba(255, 77, 109, .6); }
+    .in input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--sw-text); font: 500 15px var(--sw-font); }
+    .in input::placeholder { color: var(--sw-text-3); }
+    .eye { width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent; color: var(--sw-text-3); display: grid; place-items: center; cursor: pointer; }
+    .eye:hover { background: var(--sw-surface-2); color: var(--sw-text); }
+    .error { font-size: 12.5px; color: #ffa3b1; }
+    .hint { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: #ffd59a; }
+    .err { display: flex; gap: 8px; align-items: center; color: #ffb3c0; font-size: 13.5px; padding: 10px 12px; border-radius: 12px; background: rgba(255,77,109,.1); border: 1px solid rgba(255,77,109,.3); }
+    .go { height: 54px; border-radius: 14px; font-size: 16px; margin-top: 4px; box-shadow: 0 14px 34px -14px rgba(214,243,60,.7); }
+    .sep { color: var(--sw-text-3); font-size: 12.5px; margin: 10px 0 10px; }
+    .accts { display: grid; gap: 8px; }
+    .acct { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.035);
+      color: var(--sw-text); cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
+    .acct:hover:not(:disabled) { border-color: rgba(var(--sw-lime-rgb), .5); background: rgba(255,255,255,.07); }
+    .acct:hover:not(:disabled) .ar { color: var(--sw-lime); transform: translateX(2px); }
+    .acct .av { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; font: 700 14px var(--sw-font-display);
+      background: hsl(var(--h) 70% 60% / .18); color: hsl(var(--h) 85% 74%); }
+    .acct .t { flex: 1; display: grid; gap: 1px; min-width: 0; }
+    .acct b { font-size: 14px; } .acct small { font-size: 12px; color: var(--sw-text-3); }
+    .ar { color: var(--sw-text-3); transition: transform .15s, color .15s; }
+    .foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sw-text-3); }
+    .live { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; padding: 32px 40px; gap: 10px; }
+    .chip-live { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px; font-size: 13px; color: var(--sw-text);
+      background: rgba(12,13,16,.72); border: 1px solid rgba(255,255,255,.14); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    .chip-live b { font-size: 11.5px; letter-spacing: .12em; color: var(--sw-text-2); }
+    .chip-live.on b { color: #ff8fa3; }
+    .chip-live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sw-text-3); }
+    .chip-live.on .dot { background: var(--sw-red); color: var(--sw-red); animation: sw-pulse 1.8s infinite; }
+    .sepv { width: 1px; height: 14px; background: rgba(255,255,255,.18); }
+    .clock { font: 600 13px var(--sw-font-code); color: var(--sw-text-2); }
+    .cap { font-size: 11.5px; color: rgba(243,244,239,.5); }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; } .live { display: none; }
+      .panel-side { padding: 32px 24px; }
+      .shade { background: linear-gradient(180deg, rgba(9,10,12,.75) 0%, rgba(9,10,12,.94) 45%); }
+      h1 { font-size: 36px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .chip-live.on .dot { animation: none; } }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LoginPage implements OnInit {
+export class LoginPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   readonly form = inject(FormBuilder).nonNullable.group({
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     password: ['', [Validators.required, Validators.maxLength(128)]],
   });
   readonly busy = signal(false);
+  readonly reveal = signal(false);
+  readonly capsOn = signal(false);
   readonly error = signal<string | null>(null);
   readonly demo = signal<DemoAccount[]>([]);
-  readonly cells = Array.from({ length: 14 * 9 }, (_, i) => {
-    const v = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-    const r = Math.abs(v);
-    return { color: r > 0.86 ? '#ff4d6d' : r > 0.62 ? '#ffc93d' : '#2fe09b', delay: `${(r * 3).toFixed(2)}s` };
-  });
+  readonly festival = signal<FestivalSummary | null>(null);
+  private readonly now = signal(new Date());
+  readonly clock = computed(() => this.now().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' }));
+  private timer = 0;
 
   ngOnInit() {
     // Demo accounts exist only when the server runs with demo mode on.
     this.auth.demoAccounts().then((l) => this.demo.set(l.filter((d) => d.role !== 'PARTICIPANT'))).catch(() => undefined);
+    firstValueFrom(this.api.festivals())
+      .then((l) => this.festival.set(l.find((f) => f.status === 'LIVE') ?? l.find((f) => f.status === 'UPCOMING') ?? l[0] ?? null))
+      .catch(() => undefined);
+    this.timer = window.setInterval(() => this.now.set(new Date()), 15_000);
   }
+
+  ngOnDestroy() { clearInterval(this.timer); }
 
   invalid(name: 'email' | 'password') {
     const c = this.form.controls[name];
     return c.invalid && (c.touched || c.dirty);
   }
+
+  caps(e: KeyboardEvent) { if (typeof e.getModifierState === 'function') this.capsOn.set(e.getModifierState('CapsLock')); }
+
+  /** "Elena · Operations manager" → name / role. */
+  name(label: string) { return label.split('·')[0].trim(); }
+  role(label: string) { return label.split('·')[1]?.trim() ?? ''; }
+  hue(key: string) { return [...key].reduce((a, ch) => a + ch.charCodeAt(0) * 37, 0) % 360; }
 
   async submit() {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }

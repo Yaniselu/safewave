@@ -4,14 +4,15 @@ import { IonContent, IonRefresher, IonRefresherContent } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import {
   ApiService, AuthService, IconComponent, LEVEL_LABEL, MyHelpRequest, MyReport,
-  NumberTickerComponent, STATUS_LABEL, HELP_STATUS_LABEL, TimeAgoPipe, compact, densityColor } from '@sw/shared';
+  NumberTickerComponent, STATUS_LABEL, HELP_STATUS_LABEL, TimeAgoPipe, compact, densityColor , SecureSrcDirective } from '@sw/shared';
 import { FestivalStore } from '../core/festival.store';
 import { LineupStore, clock } from '../core/lineup.store';
 import { SquadStore, friendColor } from '../core/squad.store';
+import { RewardsStore } from '../rewards/rewards.store';
 
 @Component({
   selector: 'sw-home',
-  imports: [IonContent, IonRefresher, IonRefresherContent, RouterLink, IconComponent, NumberTickerComponent, TimeAgoPipe],
+  imports: [IonContent, IonRefresher, IonRefresherContent, RouterLink, IconComponent, SecureSrcDirective, NumberTickerComponent, TimeAgoPipe],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,6 +20,8 @@ import { SquadStore, friendColor } from '../core/squad.store';
 export class HomePage implements OnInit {
   readonly store = inject(FestivalStore);
   readonly auth = inject(AuthService);
+  readonly rewards = inject(RewardsStore);
+  readonly checkInPts = computed(() => this.rewards.state()?.missions.find((m) => m.id === 'CHECK_IN')?.points ?? 10);
   private readonly api = inject(ApiService);
   readonly lineup = inject(LineupStore);
   readonly squad = inject(SquadStore);
@@ -89,6 +92,7 @@ export class HomePage implements OnInit {
     this.store.ensureLoaded();
     this.lineup.ensureLoaded();
     this.squad.ensureLoaded();
+    this.rewards.load(true);
   }
 
   async loadMine() {
@@ -100,7 +104,7 @@ export class HomePage implements OnInit {
   }
 
   async refresh(ev: CustomEvent) {
-    await Promise.all([this.store.ensureLoaded(true), this.loadMine(), this.lineup.ensureLoaded(true), this.squad.ensureLoaded(true)]);
+    await Promise.all([this.store.ensureLoaded(true), this.loadMine(), this.lineup.ensureLoaded(true), this.squad.ensureLoaded(true), this.rewards.load(true)]);
     (ev.target as HTMLIonRefresherElement).complete();
   }
 

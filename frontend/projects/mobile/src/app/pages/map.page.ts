@@ -6,6 +6,7 @@ import {
   compact, densityColor,
 } from '@sw/shared';
 import { FestivalMapComponent, MapPin, RouteResult, RouteStep, WalkRouter, bearing, loadWalkGraph, routeSteps } from '@sw/shared/map';
+import { RewardsStore } from '../rewards/rewards.store';
 import { FestivalStore } from '../core/festival.store';
 import { LocationService } from '../core/location.service';
 import { NativeService } from '../core/native.service';
@@ -40,6 +41,7 @@ export class MapPage {
   readonly squad = inject(SquadStore);
   private readonly native = inject(NativeService);
   private readonly router = inject(Router);
+  private readonly rewards = inject(RewardsStore);
   private readonly map = viewChild(FestivalMapComponent);
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('q');
 
@@ -89,6 +91,9 @@ export class MapPage {
   constructor() {
     this.squad.ensureLoaded();
     inject(DestroyRef).onDestroy(() => this.stopLive());
+    // Daily missions: checking the crowd map and planning a route (small, once a day).
+    this.rewards.load().then(() => this.rewards.report('VIEW_MAP'));
+    effect(() => { if (this.route()) untracked(() => this.rewards.report('PLAN_ROUTE')); });
     // The walkway network is a small static file; build the router once the map data is here.
     effect(() => {
       const b = this.store.bundle();

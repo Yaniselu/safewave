@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, AuthService, BrandComponent, ClockService, IconComponent, ToastService, errorMessage } from '@sw/shared';
+import { ApiService, AuthService, BrandComponent, ClockService, IconComponent, SecureSrcDirective, ToastService, errorMessage } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
 interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; adminOnly?: boolean; }
@@ -9,7 +9,7 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
 
 @Component({
   selector: 'sw-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandComponent, IconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandComponent, IconComponent, SecureSrcDirective],
   host: { '(document:keydown)': 'onKey($event)', '(document:click)': 'onDocClick($event)' },
   template: `
     <div class="shell" [class.collapsed]="collapsed()">
@@ -58,7 +58,7 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
           <a class="btn round glass-btn" routerLink="/simulation" title="Simulation controls" aria-label="Simulation controls"><sw-icon name="radio" [size]="17" /></a>
           <div class="me-wrap">
             <button class="me" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-haspopup="menu">
-              @if (auth.user()?.avatarUrl; as url) { <img class="av" [src]="url" alt="" /> } @else { <span class="av">{{ initials() }}</span> }
+              @if (auth.user()?.avatarUrl; as url) { <img class="av" [swSecureSrc]="url" alt="" /> } @else { <span class="av">{{ initials() }}</span> }
               <span class="who"><b>{{ auth.user()?.displayName }}</b><small>{{ auth.user()?.email }}</small></span>
               <sw-icon name="chevron-down" [size]="16" />
             </button>
@@ -217,6 +217,7 @@ export class ShellComponent implements OnInit {
       { path: '/team', label: 'Team', icon: 'users' },
       { path: '/safety', label: 'Safety', icon: 'shield-alert', badge: () => this.store.closures().length + (this.store.evacuation().active ? 1 : 0) },
       { path: '/lost-found', label: 'Lost & found', icon: 'package-search' },
+      { path: '/vouchers', label: 'Vouchers', icon: 'ticket' },
     ] },
     { title: 'Festival', items: [
       { path: '/lineup', label: 'Line-up', icon: 'list-music' },

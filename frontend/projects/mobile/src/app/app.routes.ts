@@ -29,6 +29,7 @@ export const routes: Routes = [
   { path: 'evacuate', canActivate: [festivalGuard], loadComponent: () => import('./pages/evacuate.page').then((m) => m.EvacuatePage) },
   { path: 'emergency', canActivate: [festivalGuard], loadComponent: () => import('./pages/emergency.page').then((m) => m.EmergencyPage) },
   { path: 'lost-found', canActivate: [festivalGuard], loadComponent: () => import('./pages/lost-found.page').then((m) => m.LostFoundPage) },
+  { path: 'rewards', canActivate: [festivalGuard], loadComponent: () => import('./pages/rewards.page').then((m) => m.RewardsPage) },
   { path: 'feedback', canActivate: [festivalGuard], loadComponent: () => import('./pages/feedback.page').then((m) => m.FeedbackPage) },
   { path: '**', redirectTo: '' },
 ];

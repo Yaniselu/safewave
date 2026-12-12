@@ -4,7 +4,7 @@ import {
 import { ClosureView, LngLat, MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
 import { IconComponent } from '../ui/icon.component';
 import { ICONS } from '../ui/icons';
-import { Basemap, FestivalScene } from './festival-scene';
+import { Basemap, FestivalScene } from './real-map-scene';
 import { VENUE_META } from './venue-meta';
 
 export interface MapPin { id: string; lat: number; lng: number; kind: 'report' | 'help'; priority: Priority; label: string; }
@@ -31,9 +31,9 @@ interface Marker {
 }
 
 /**
- * The festival map, rendered in 3D with three.js (see FestivalScene): real streets and buildings,
- * stages, live crowd zones and an animated crowd. HTML markers for services, labels and pins
- * float above the scene, so they stay crisp and accessible (buttons with labels).
+ * The festival map: a real 1:1 map on MapLibre GL (see FestivalScene in real-map-scene.ts) with
+ * 3D buildings and stages, live crowd zones and a heat layer. HTML markers for services, labels
+ * and pins float above it, so they stay crisp and accessible (buttons with labels).
  */
 @Component({
   selector: 'sw-festival-map',
@@ -57,7 +57,7 @@ interface Marker {
     <div class="attrib">© OpenStreetMap contributors</div>
   `,
   styles: [`
-    :host { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; background: #c9b791; isolation: isolate; }
+    :host { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; background: #16181d; isolation: isolate; }
     .map-host { position: absolute; inset: 0; }
     .map-host :is(canvas) { width: 100%; height: 100%; }
     .overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -75,8 +75,8 @@ interface Marker {
     }
     .nav button:hover { background: rgba(20, 21, 23, 0.82); transform: scale(1.06); }
     .nav button:active { transform: scale(0.94); }
-    .attrib { position: absolute; right: 8px; bottom: var(--sw-map-attrib-bottom, 6px); font: 500 10px/1 var(--sw-font, system-ui); color: rgba(20, 20, 20, 0.72);
-      background: rgba(255, 255, 255, 0.55); padding: 3px 6px; border-radius: 999px; pointer-events: none; z-index: 2; }
+    .attrib { position: absolute; right: 8px; bottom: var(--sw-map-attrib-bottom, 6px); font: 500 10px/1 var(--sw-font, system-ui); color: rgba(243, 244, 239, 0.7);
+      background: rgba(12, 12, 16, 0.55); padding: 3px 6px; border-radius: 999px; pointer-events: none; z-index: 2; }
     .fallback { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; padding: 24px;
       background: #151618; color: #f3f4ef; font: 500 13px/1.4 var(--sw-font, system-ui); }
     .fallback span { color: rgba(243, 244, 239, 0.6); }
