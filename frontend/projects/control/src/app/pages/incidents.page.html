@@ -1,0 +1,183 @@
+<div class="page wide">
+  <div class="page-title">
+    <div><p class="eyebrow">Participant reports</p><h1>Incidents</h1></div>
+    <div class="actions">
+      <div class="seg" role="tablist" aria-label="Status">
+        @for (s of [['ACTIVE','Active'],['OPEN','Unassigned'],['IN_PROGRESS','In progress'],['RESOLVED','Resolved'],['ALL','All (48 h)']]; track s[0]) {
+          <button role="tab" [class.on]="status() === s[0]" (click)="status.set($any(s[0]))">{{ s[1] }}</button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="filters">
+    <label class="search"><sw-icon name="search" [size]="15" /><input class="input" type="search" placeholder="Search description, zone, reporter…" [ngModel]="q()" (ngModelChange)="onSearch($event)" maxlength="80" aria-label="Search reports" /></label>
+    <select class="input" [ngModel]="category()" (ngModelChange)="category.set($event)" aria-label="Category">
+      <option value="">All categories</option>
+      @for (c of categories; track c[0]) { <option [value]="c[0]">{{ c[1] }}</option> }
+    </select>
+    <select class="input" [ngModel]="zoneId()" (ngModelChange)="zoneId.set($event)" aria-label="Zone">
+      <option value="">All zones</option>
+      @for (z of store.zones(); track z.id) { <option [value]="z.id">{{ z.name }}</option> }
+    </select>
+    <select class="input" [ngModel]="minPriority()" (ngModelChange)="minPriority.set($event)" aria-label="Minimum priority">
+      <option value="">Any priority</option>
+      @for (p of priorities; track p) { <option [value]="p">{{ p.charAt(0) + p.slice(1).toLowerCase() }}+</option> }
+    </select>
+    <span class="count faint">{{ visible().length }} report{{ visible().length === 1 ? '' : 's' }}</span>
+  </div>
+
+  <div class="split" [class.has-detail]="!!id()">
+    <div class="panel list scroll-thin">
+      @if (loading()) {
+        @for (i of [1,2,3,4,5,6]; track i) { <div class="skeleton row-sk"></div> }
+      } @else if (error()) {
+        <div class="empty"><sw-icon name="circle-alert" [size]="26" /><p class="title">{{ error() }}</p><button class="btn" (click)="load(store.festivalId()!)">Retry</button></div>
+      } @else {
+        <table class="table">
+          <thead><tr><th>Priority</th><th>Report</th><th>Zone</th><th>AI</th><th>Assignee</th><th>Status</th><th class="num">Age</th></tr></thead>
+          <tbody>
+            @for (r of visible(); track r.id) {
+              <tr class="clickable" [class.selected]="r.id === id()" (click)="open(r)" tabindex="0" (keydown.enter)="open(r)">
+                <td><span [class]="'prio ' + r.effectivePriority">{{ r.effectivePriority }}</span></td>
+                <td class="rep">
+                  <b>{{ r.categoryLabel }}</b>
+                  @if (r.duplicateCount > 0) { <span class="chip violet sm">+{{ r.duplicateCount }} similar</span> }
+                  @if (r.duplicateOfId) { <span class="chip sm">duplicate</span> }
+                  @if (r.demoData) { <span class="chip sm" title="Seeded demo data">demo</span> }
+                  <small>{{ r.description || 'No description' }}</small>
+                </td>
+                <td>{{ r.zoneName ?? '—' }}</td>
+                <td>
+                  @switch (r.ai.status) {
+                    @case ('PENDING') { <span class="faint"><sw-icon name="loader" [size]="13" class="spin" /> analyzing</span> }
+                    @case ('FAILED') { <span class="faint">unavailable</span> }
+                    @default { <span class="aiv" [title]="r.ai.reasoning ?? ''"><sw-icon name="sparkles" [size]="12" /> {{ r.ai.confidence != null ? (r.ai.confidence * 100).toFixed(0) + '%' : '—' }}</span> }
+                  }
+                </td>
+                <td>{{ r.assignee?.name ?? '—' }}</td>
+                <td><span class="chip sm" [class.yellow]="r.status === 'OPEN'" [class.cyan]="r.status === 'IN_PROGRESS'" [class.green]="r.status === 'RESOLVED'">{{ statusLabel[r.status] }}</span></td>
+                <td class="num faint">{{ r.createdAt | ago }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7"><div class="empty"><sw-icon name="circle-check" [size]="26" /><p class="title">No reports match</p><p>Try another filter or time range.</p></div></td></tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    @if (id()) {
+      <aside class="panel detail scroll-thin" aria-label="Report detail">
+        @if (detailLoading()) {
+          <div class="skeleton" style="height: 28px; width: 60%"></div><div class="skeleton" style="height: 140px; margin-top: 16px"></div>
+        } @else if (report(); as r) {
+          <header class="dh">
+            <div>
+              <p class="eyebrow">{{ r.zoneName ?? 'Festival' }} · {{ r.createdAt | ago }} · by {{ r.reporterName }}</p>
+              <h2>{{ r.categoryLabel }}</h2>
+            </div>
+            <button class="btn ghost sm" (click)="close()" aria-label="Close detail"><sw-icon name="x" [size]="16" /></button>
+          </header>
+
+          <div class="statusbar">
+            @for (s of statuses; track s) {
+              <button class="sb" [class.on]="r.status === s" (click)="setStatus(s)" [disabled]="busy() === 'status' || r.status === s">{{ statusLabel[s] }}</button>
+            }
+          </div>
+
+          @if (r.description) { <p class="descr">“{{ r.description }}”</p> }
+          @if (r.photoUrl) { <img class="photo" [src]="r.photoUrl" alt="Photo attached to the report" loading="lazy" /> }
+
+          <section class="ai-box">
+            <div class="aih"><span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI triage</span>
+              <span class="faint prov">{{ r.ai.provider === 'claude' ? 'Claude' : r.ai.provider ? 'Rule engine' : '' }}@if (r.ai.analyzedAt) { · {{ r.ai.analyzedAt | ago }} }</span></div>
+            @if (r.ai.status === 'PENDING') {
+              <p class="faint"><sw-icon name="loader" [size]="14" class="spin" /> Analyzing…</p>
+            } @else if (r.ai.status === 'FAILED') {
+              <p class="faint">AI analysis unavailable. Triage manually.</p>
+            } @else {
+              <div class="ai-grid">
+                <div><span class="lbl">Category</span><b>{{ r.ai.category ? categoryLabel[r.ai.category] : '—' }}</b>@if (aiDiffers()) { <small class="warn">differs from reporter</small> }</div>
+                <div><span class="lbl">Suggested priority</span><b [class]="'prio ' + r.ai.priority">{{ r.ai.priority }}</b></div>
+                <div><span class="lbl">Confidence</span><b>{{ r.ai.confidence != null ? (r.ai.confidence * 100).toFixed(0) + '%' : '—' }}</b>
+                  <span class="conf"><i [style.width.%]="(r.ai.confidence ?? 0) * 100"></i></span></div>
+              </div>
+              @if (r.ai.reasoning) { <p class="reason"><span class="lbl">Reasoning</span>{{ r.ai.reasoning }}</p> }
+              <p class="policy"><sw-icon name="shield-check" [size]="13" /><span>AI can raise priority, never lower it, and never dispatches anyone. Effective priority: <b [class]="'prio ' + r.effectivePriority">{{ r.effectivePriority }}</b></span></p>
+            }
+          </section>
+
+          <section class="blk">
+            <h3>Priority <small class="faint">(human decision)</small></h3>
+            <div class="seg">
+              @for (p of priorities; track p) { <button [class.on]="r.priority === p" (click)="setPriority(p)" [disabled]="busy() === 'priority'">{{ p.charAt(0) + p.slice(1).toLowerCase() }}</button> }
+            </div>
+            @if (r.ai.priority && r.ai.priority !== r.priority) { <button class="btn ghost sm accept" (click)="acceptAi()"><sw-icon name="check" [size]="13" /> Accept AI suggestion ({{ r.ai.priority }})</button> }
+          </section>
+
+          <section class="blk">
+            <h3>Assign staff</h3>
+            @if (r.assignee; as a) {
+              <div class="assignee"><span class="av">{{ a.name.charAt(0) }}</span><div><b>{{ a.name }}</b><small class="faint">{{ a.title ?? a.team }} · {{ a.team }}</small></div></div>
+            }
+            <div class="row">
+              <select class="input grow" [ngModel]="assignTo()" (ngModelChange)="assignTo.set($event)" aria-label="Staff member">
+                <option value="">{{ r.assignee ? 'Reassign to…' : 'Choose a staff member…' }}</option>
+                @for (m of members(); track m.id) {
+                  <option [value]="m.id" [disabled]="m.status === 'OFF_DUTY'">{{ m.name }} — {{ m.team }} · {{ m.status === 'AVAILABLE' ? 'available' : m.status === 'BUSY' ? 'busy (' + m.activeAssignments + ')' : 'off duty' }}</option>
+                }
+              </select>
+              <button class="btn primary" (click)="assign()" [disabled]="!assignTo() || busy() === 'assign'"><sw-icon name="user-plus" [size]="15" /> Assign</button>
+            </div>
+          </section>
+
+          <section class="blk">
+            <h3>Update the reporter <small class="faint">(visible to the participant)</small></h3>
+            <div class="quick">
+              <button class="chip" (click)="quickUpdate('Thanks — our team is on the way.')">On the way</button>
+              <button class="chip" (click)="quickUpdate('Stewards are managing the flow. Please use the alternative route signposted nearby.')">Use alternative route</button>
+              <button class="chip" (click)="quickUpdate('This has been resolved. Thanks for reporting!')">Resolved</button>
+            </div>
+            <div class="row">
+              <input class="input grow" [ngModel]="update()" (ngModelChange)="update.set($event)" maxlength="500" placeholder="Short, clear message…" (keydown.enter)="publish()" aria-label="Public update" />
+              <button class="btn" (click)="publish()" [disabled]="!update().trim() || busy() === 'update'"><sw-icon name="send" [size]="15" /> Send</button>
+            </div>
+          </section>
+
+          <section class="blk">
+            <h3>Internal note <small class="faint">(staff only)</small></h3>
+            <div class="row">
+              <input class="input grow" [ngModel]="note()" (ngModelChange)="note.set($event)" maxlength="1000" placeholder="Add context for the team…" (keydown.enter)="addNote()" aria-label="Internal note" />
+              <button class="btn" (click)="addNote()" [disabled]="!note().trim() || busy() === 'note'">Add</button>
+            </div>
+          </section>
+
+          @if (detail()!.duplicates.length || detail()!.similar.length) {
+            <section class="blk">
+              <h3><sw-icon name="layers" [size]="15" /> Related reports <small class="faint">(AI-detected)</small></h3>
+              @for (s of detail()!.duplicates; track s.id) {
+                <a class="rel" [routerLink]="['/incidents', s.id]"><span class="chip violet sm">duplicate</span><b>{{ s.categoryLabel }}</b><small class="faint">{{ s.description || '—' }}</small><time class="faint">{{ s.createdAt | ago }}</time></a>
+              }
+              @for (s of detail()!.similar; track s.id) {
+                <a class="rel" [routerLink]="['/incidents', s.id]"><span class="chip sm">similar</span><b>{{ s.categoryLabel }}</b><small class="faint">{{ s.description || '—' }}</small><time class="faint">{{ s.createdAt | ago }}</time></a>
+              }
+            </section>
+          }
+
+          <section class="blk">
+            <h3><sw-icon name="history" [size]="15" /> Timeline</h3>
+            <ol class="tl">
+              @for (e of detail()!.events; track e.id) {
+                <li [class.internal]="e.internal" [class.ai]="e.kind === 'AI_ANALYZED'">
+                  <span class="ti"><sw-icon [name]="eventIcon(e.kind)" [size]="13" /></span>
+                  <div><p>{{ e.message }}</p><small class="faint">{{ e.actor }} · {{ e.createdAt | ago }}@if (e.internal) { · internal }</small></div>
+                </li>
+              }
+            </ol>
+          </section>
+        }
+      </aside>
+    }
+  </div>
+</div>
