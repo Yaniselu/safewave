@@ -12,6 +12,8 @@ import io.safewave.realtime.RealtimePublisher;
 import io.safewave.security.AccessService;
 import io.safewave.security.AuthUser;
 import io.safewave.security.RateLimiter;
+import io.safewave.user.User;
+import io.safewave.user.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,10 +37,12 @@ public class LostFoundService {
     private final RealtimePublisher realtime;
     private final RateLimiter limiter;
     private final AuditService audit;
+    private final UserRepository users;
 
     public LostFoundService(LostFoundRepository items, FestivalService festivals, ZoneDirectory zones, ImageService images,
                             AccessService access, NotificationService notifications, RealtimePublisher realtime,
-                            RateLimiter limiter, AuditService audit) {
+                            RateLimiter limiter, AuditService audit, UserRepository users) {
+        this.users = users;
         this.items = items;
         this.festivals = festivals;
         this.zones = zones;
@@ -51,7 +55,8 @@ public class LostFoundService {
     }
 
     public record ItemView(UUID id, LostFoundKind kind, String title, String description, UUID zoneId, String zoneName,
-                           String photoUrl, LostFoundStatus status, UUID matchedItemId, Instant createdAt) {}
+                           String photoUrl, LostFoundStatus status, UUID matchedItemId, Instant createdAt,
+                           /** Only filled for staff (Control); never sent to other participants. */ String reporterName) {}
 
     public record MatchSuggestion(UUID lostId, UUID foundId, int score, List<String> reasons) {}
 
@@ -78,7 +83,7 @@ public class LostFoundService {
         if (photo != null && !photo.isEmpty()) i.setPhotoFileId(images.store(photo, user.id()).getId());
         items.save(i);
         ItemView v = view(i);
-        realtime.toOps(festivalId, "lostfound.created", v);
+        realtime.toOps(festivalId, "lostfound.created", withReporter(v, user.name()));
         return v;
     }
 
@@ -115,7 +120,9 @@ public class LostFoundService {
             }
         }
         suggestions.sort(Comparator.comparingInt(MatchSuggestion::score).reversed());
-        return new OpsView(all.stream().map(this::view).toList(), suggestions.stream().limit(20).toList());
+        Map<UUID, String> names = users.findAllById(all.stream().map(LostFoundItem::getReporterId).filter(Objects::nonNull).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, User::getDisplayName, (a, b) -> a));
+        return new OpsView(all.stream().map(i -> withReporter(view(i), names.get(i.getReporterId()))).toList(), suggestions.stream().limit(20).toList());
     }
 
     @Transactional
@@ -150,7 +157,12 @@ public class LostFoundService {
 
     private ItemView view(LostFoundItem i) {
         return new ItemView(i.getId(), i.getKind(), i.getTitle(), i.getDescription(), i.getZoneId(), zones.name(i.getFestivalId(), i.getZoneId()),
-                i.getPhotoFileId() == null ? null : "/api/files/" + i.getPhotoFileId(), i.getStatus(), i.getMatchedItemId(), i.getCreatedAt());
+                i.getPhotoFileId() == null ? null : "/api/files/" + i.getPhotoFileId(), i.getStatus(), i.getMatchedItemId(), i.getCreatedAt(), null);
+    }
+
+    private static ItemView withReporter(ItemView v, String name) {
+        return new ItemView(v.id(), v.kind(), v.title(), v.description(), v.zoneId(), v.zoneName(), v.photoUrl(), v.status(),
+                v.matchedItemId(), v.createdAt(), name);
     }
 
     private static Set<String> tokens(LostFoundItem i) {

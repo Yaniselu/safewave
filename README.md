@@ -60,6 +60,8 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 - Incidents: filters, AI triage, priority, assignment, internal notes, public updates, related reports, full timeline.
 - Help queue showing **which team the participant asked for** (pre-selected when dispatching) and whether they hold a verified ticket; alerts with an AI-drafted message and a phone preview, teams and members, lost & found matching, and a natural-language **AI assistant** grounded in live festival data.
 - Analytics with an **organizer row**: ticket holders in the app (and ticket-code import), who participants call, help response time, requests waiting over 10 minutes, staff on duty.
+- **Notification centre** (bell in the top bar): every new report, help request, alert, lost & found item, closure and evacuation arrives live with an unread badge. Optional sound for urgent items and desktop notifications when the tab is in the background; clicking one opens the right page. After a dropped connection both apps re-sync on their own.
+- **Lost & found detail**: open any item to see its photo full size, who reported it, where and when, the matched item, and mark it returned, closed or reopened.
 - Responsive down to phones (the sidebar becomes a bottom bar).
 - Simulation panel (managers only), clearly labelled **SIMULATED**, for crowd-surge demos.
 - **Line-up control**: live cards per stage, schedule table, one-click delay +5/+15/+30 (optionally cascading to the following sets), delay with a note, cancel/restore, add/edit/delete sets, festival notice banner (info / delay / warning) and "most saved" artists. Every change reaches phones in real time.

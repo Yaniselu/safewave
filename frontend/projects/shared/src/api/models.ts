@@ -157,6 +157,7 @@ export interface OrganizerStats {
 export interface LostFoundItem {
   id: string; kind: 'LOST' | 'FOUND'; title: string; description: string | null; zoneId: string | null; zoneName: string | null;
   photoUrl: string | null; status: 'OPEN' | 'MATCHED' | 'CLAIMED' | 'CLOSED'; matchedItemId: string | null; createdAt: string;
+  /** Staff only (Control). */ reporterName?: string | null;
 }
 export interface MatchSuggestion { lostId: string; foundId: string; score: number; reasons: string[]; }
 export interface FeedbackView { rating: number; safetyRating: number | null; comment: string | null; createdAt: string; }

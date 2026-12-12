@@ -94,6 +94,10 @@ export class FestivalStore {
       this.systemNotify(`note:${e.data.id}`, e.data.title, e.data.body);
     });
     this.realtime.on('demo.reset').subscribe(() => this.ensureLoaded(true));
+    // Anything sent while the socket was down (tunnel, app in background) is reloaded on reconnect.
+    this.realtime.reconnected.subscribe(() => this.resync());
+    // Alerts also leave the screen on their own once they expire, even without a server event.
+    setInterval(() => this.alerts.update((l) => { const now = Date.now(); const k = l.filter((a) => !a.expiresAt || Date.parse(a.expiresAt) > now); return k.length === l.length ? l : k; }), 20_000);
     this.realtime.on<ClosureView>('closure.created').subscribe((e) => {
       this.closures.update((l) => [...l.filter((c) => c.id !== e.data.id), e.data]);
       this.toast.show('alert', `Closed: ${e.data.zoneName ?? 'a walkway'}`, `${e.data.reason}. Routes now go around it.`, 7000);
@@ -127,6 +131,24 @@ export class FestivalStore {
   /** Lock-screen notification, only when the app is in the background (the toast covers the foreground). */
   systemNotify(key: string, title: string, body: string) {
     if (document.visibilityState === 'hidden') this.device.notify(key, title, body);
+  }
+
+  /** Quietly reloads live state (alerts, unread count, closures, notice, evacuation) without a loading screen. */
+  async resync() {
+    const fid = this.festivalId();
+    if (!fid) return;
+    try {
+      const [bundle, alerts, unread] = await Promise.all([
+        firstValueFrom(this.api.map(fid)), firstValueFrom(this.api.activeAlerts(fid)), firstValueFrom(this.api.unreadCount()),
+      ]);
+      this.closures.set(bundle.closures ?? []);
+      this.notice.set(bundle.festival.notice ? { text: bundle.festival.notice, level: bundle.festival.noticeLevel ?? 'INFO' } : null);
+      this.setEvacuation(bundle.festival.evacuation ?? { active: false, message: null, startedAt: null });
+      this.crowd.set(bundle.crowd);
+      this.attention.set(bundle.attention);
+      this.alerts.set(alerts);
+      this.unread.set(unread.count);
+    } catch { /* stay on the last known state; the next reconnect tries again */ }
   }
 
   async refreshAlerts() {

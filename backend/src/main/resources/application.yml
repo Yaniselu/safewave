@@ -10,6 +10,10 @@ spring:
     password: ${DATABASE_PASSWORD:safewave_dev}
     hikari:
       maximum-pool-size: ${DATABASE_POOL_SIZE:10}
+      # Fail fast under load instead of queueing requests for 30 s.
+      connection-timeout: 4000
+      validation-timeout: 2000
+      leak-detection-threshold: 20000
   jpa:
     open-in-view: false
     hibernate:
@@ -41,6 +45,18 @@ server:
     include-exception: false
   compression:
     enabled: true
+    mime-types: application/json,application/problem+json,application/geo+json,text/html,text/css,text/javascript,application/javascript,image/svg+xml
+    min-response-size: 1024
+  # Slow or oversized clients (slowloris, huge headers) cannot hold connections open.
+  max-http-request-header-size: 16KB
+  tomcat:
+    connection-timeout: 15s
+    keep-alive-timeout: 30s
+    max-keep-alive-requests: 200
+    max-connections: 4000
+    accept-count: 200
+    max-swallow-size: 2MB
+    max-http-form-post-size: 64KB
   servlet:
     session:
       tracking-modes: []

@@ -1,11 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
-  AiStatus, AlertView, ApiService, AuthService, ClosureView, Evacuation, InsightView, MapBundle, NoticeLevel, OpsHelpRequest, OpsReport, Overview,
+  AiStatus, AlertView, ApiService, AuthService, ClosureView, Evacuation, InsightView, LostFoundItem, MapBundle, NoticeLevel, NotificationView, OpsHelpRequest, OpsReport, Overview,
   RealtimeService, ToastService, ZoneAttention, ZoneCrowd,
 } from '@sw/shared';
 
-export interface FeedItem { id: string; kind: 'report' | 'help' | 'insight' | 'alert' | 'system'; title: string; detail: string; severity: string; link: string | null; at: string; }
+export interface FeedItem { id: string; kind: 'report' | 'help' | 'insight' | 'alert' | 'system' | 'lostfound' | 'safety' | 'notification'; title: string; detail: string; severity: string; link: string | null; at: string; }
 
 /**
  * Control-room state for one festival. A single STOMP connection feeds it; pages read the signals
@@ -17,6 +18,7 @@ export class OpsStore {
   private readonly auth = inject(AuthService);
   private readonly realtime = inject(RealtimeService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
   readonly bundle = signal<MapBundle | null>(null);
   readonly crowd = signal<ZoneCrowd[]>([]);
@@ -40,6 +42,14 @@ export class OpsStore {
   readonly evacuation = signal<Evacuation>({ active: false, message: null, startedAt: null });
   readonly notice = signal<{ text: string; level: NoticeLevel } | null>(null);
   readonly lastReportEvent = signal<OpsReport | null>(null);
+
+  /** Notification centre: everything newer than `seenAt` counts as unread (kept per browser). */
+  readonly seenAt = signal<number>(Number(localStorage.getItem('sw.ctl.seenAt')) || Date.now());
+  readonly unread = computed(() => this.feed().filter((f) => Date.parse(f.at) > this.seenAt()).length);
+  /** Desktop notifications and a short sound for urgent events while this tab is in the background. */
+  readonly desktop = signal(localStorage.getItem('sw.ctl.desktop') === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  readonly sound = signal(localStorage.getItem('sw.ctl.sound') !== '0');
+  private audio: AudioContext | null = null;
 
   private loadedFor: string | null = null;
   private wired = false;
@@ -105,8 +115,69 @@ export class OpsStore {
     if (fid) this.insights.set(await firstValueFrom(this.api.insights(fid)));
   }
 
-  private pushFeed(item: Omit<FeedItem, 'id'>) {
-    this.feed.update((l) => [{ ...item, id: `${item.kind}-${item.at}-${Math.random().toString(36).slice(2, 7)}` }, ...l].slice(0, 60));
+  markAllSeen() {
+    const t = Date.now();
+    this.seenAt.set(t);
+    localStorage.setItem('sw.ctl.seenAt', String(t));
+  }
+
+  async setDesktop(on: boolean) {
+    if (on && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+      on = (await Notification.requestPermission()) === 'granted';
+      if (!on) this.toast.error('Notifications blocked', 'Allow notifications for this site in the browser settings.');
+    }
+    this.desktop.set(on);
+    localStorage.setItem('sw.ctl.desktop', on ? '1' : '0');
+  }
+
+  setSound(on: boolean) {
+    this.sound.set(on);
+    localStorage.setItem('sw.ctl.sound', on ? '1' : '0');
+    if (on) this.beep(false);
+  }
+
+  private pushFeed(item: Omit<FeedItem, 'id'>, urgent = false) {
+    this.feed.update((l) => [{ ...item, id: `${item.kind}-${item.at}-${Math.random().toString(36).slice(2, 7)}` }, ...l].slice(0, 80));
+    if (urgent && this.sound()) this.beep(true);
+    if (this.desktop() && document.visibilityState === 'hidden' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        const n = new Notification(item.title, { body: item.detail.slice(0, 180), tag: item.link ?? item.kind, icon: 'favicon.svg' });
+        n.onclick = () => { window.focus(); if (item.link) void this.router.navigateByUrl(item.link); n.close(); };
+      } catch { /* some browsers only allow notifications from a service worker */ }
+    }
+  }
+
+  /** Two short tones (urgent) or one soft tone; generated, so no audio file to load. */
+  private beep(urgent: boolean) {
+    try {
+      this.audio ??= new AudioContext();
+      const ctx = this.audio;
+      if (ctx.state === 'suspended') void ctx.resume();
+      const tones = urgent ? [880, 1175] : [660];
+      tones.forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        const t = ctx.currentTime + i * 0.16;
+        o.frequency.value = f; o.type = 'sine';
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.15);
+      });
+    } catch { /* audio is a nice-to-have */ }
+  }
+
+  /** After a reconnect: reload what may have changed while the socket was down. */
+  private async resync() {
+    const fid = this.festivalId();
+    if (!fid) return;
+    [this.reportsVersion, this.helpVersion, this.alertsVersion, this.teamVersion, this.lostFoundVersion, this.lineupVersion].forEach((v) => v.update((x) => x + 1));
+    this.refreshOverviewSoon();
+    this.refreshInsights().catch(() => undefined);
+    try {
+      const b = await firstValueFrom(this.api.map(fid));
+      this.crowd.set(b.crowd);
+      this.closures.set(b.closures ?? []);
+      this.evacuation.set(b.festival.evacuation ?? { active: false, message: null, startedAt: null });
+      this.notice.set(b.festival.notice ? { text: b.festival.notice, level: b.festival.noticeLevel ?? 'INFO' } : null);
+    } catch { /* keep the last state */ }
   }
 
   private connect(fid: string) {
@@ -123,7 +194,7 @@ export class OpsStore {
       this.reportsVersion.update((v) => v + 1);
       this.lastReportEvent.set(r);
       this.refreshOverviewSoon();
-      this.pushFeed({ kind: 'report', title: `New report · ${r.categoryLabel}`, detail: `${r.zoneName ?? 'Festival'}${r.description ? ' — ' + r.description : ''}`, severity: r.effectivePriority, link: `/incidents/${r.id}`, at: e.at });
+      this.pushFeed({ kind: 'report', title: `New report · ${r.categoryLabel}`, detail: `${r.zoneName ?? 'Festival'}${r.description ? ' — ' + r.description : ''}`, severity: r.effectivePriority, link: `/incidents/${r.id}`, at: e.at }, r.effectivePriority === 'CRITICAL' || r.effectivePriority === 'HIGH');
       this.toast.show(r.effectivePriority === 'CRITICAL' || r.effectivePriority === 'HIGH' ? 'alert' : 'info', `New report: ${r.categoryLabel}`, r.zoneName ?? undefined);
     });
     this.realtime.on<OpsReport>('report.updated').subscribe((e) => {
@@ -136,7 +207,7 @@ export class OpsStore {
       const h = e.data;
       this.helpVersion.update((v) => v + 1);
       this.refreshOverviewSoon();
-      this.pushFeed({ kind: 'help', title: `Help request · ${h.kindLabel}`, detail: `${h.zoneName ?? 'Location unknown'} · ${h.requesterName}`, severity: h.priority, link: '/help', at: e.at });
+      this.pushFeed({ kind: 'help', title: `Help request · ${h.kindLabel}`, detail: `${h.zoneName ?? 'Location unknown'} · ${h.requesterName}`, severity: h.priority, link: '/help', at: e.at }, true);
       this.toast.show('alert', `Help needed: ${h.kindLabel}`, h.zoneName ?? 'Open Help requests to respond.', 9000);
     });
     this.realtime.on('help.updated').subscribe(() => { this.helpVersion.update((v) => v + 1); this.refreshOverviewSoon(); });
@@ -156,13 +227,35 @@ export class OpsStore {
       this.alertsVersion.update((v) => v + 1);
       if (!seen) this.pushFeed({ kind: 'alert', title: `Alert published · ${e.data.title}`, detail: e.data.message, severity: e.data.priority, link: '/alerts', at: e.at });
     });
-    this.realtime.on('alert.expired').subscribe(() => this.alertsVersion.update((v) => v + 1));
+    this.realtime.on<AlertView>('alert.expired').subscribe((e) => {
+      this.alertsVersion.update((v) => v + 1);
+      this.pushFeed({ kind: 'alert', title: `Alert ended · ${e.data.title}`, detail: e.data.zoneName ?? 'Whole festival', severity: 'INFO', link: '/alerts', at: e.at });
+    });
+    this.realtime.on<NotificationView>('notification').subscribe((e) => {
+      this.pushFeed({ kind: 'notification', title: e.data.title, detail: e.data.body, severity: 'INFO', link: null, at: e.at }, true);
+      this.toast.info(e.data.title, e.data.body);
+    });
+    this.realtime.reconnected.subscribe(() => this.resync());
     this.realtime.on('team.updated', 'member.updated', 'intervention.updated').subscribe(() => { this.teamVersion.update((v) => v + 1); this.refreshOverviewSoon(); });
-    this.realtime.on('lostfound.created', 'lostfound.updated').subscribe(() => this.lostFoundVersion.update((v) => v + 1));
+    this.realtime.on('lostfound.updated').subscribe(() => this.lostFoundVersion.update((v) => v + 1));
+    this.realtime.on<LostFoundItem>('lostfound.created').subscribe((e) => {
+      this.lostFoundVersion.update((v) => v + 1);
+      this.pushFeed({ kind: 'lostfound', title: `${e.data.kind === 'LOST' ? 'Lost' : 'Found'} · ${e.data.title}`, detail: `${e.data.zoneName ?? 'Zone unknown'}${e.data.photoUrl ? ' · with photo' : ''}`, severity: 'INFO', link: '/lost-found', at: e.at });
+    });
     this.realtime.on('lineup.updated', 'lineup.removed').subscribe(() => this.lineupVersion.update((v) => v + 1));
-    this.realtime.on<ClosureView>('closure.created').subscribe((e) => this.closures.update((l) => [...l.filter((c) => c.id !== e.data.id), e.data]));
-    this.realtime.on<ClosureView>('closure.ended').subscribe((e) => this.closures.update((l) => l.filter((c) => c.id !== e.data.id)));
-    this.realtime.on<Evacuation>('evacuation').subscribe((e) => this.evacuation.set(e.data));
+    this.realtime.on<ClosureView>('closure.created').subscribe((e) => {
+      this.closures.update((l) => [...l.filter((c) => c.id !== e.data.id), e.data]);
+      this.pushFeed({ kind: 'safety', title: `Closed · ${e.data.zoneName ?? 'walkway'}`, detail: e.data.reason, severity: 'WARNING', link: '/safety', at: e.at });
+    });
+    this.realtime.on<ClosureView>('closure.ended').subscribe((e) => {
+      this.closures.update((l) => l.filter((c) => c.id !== e.data.id));
+      this.pushFeed({ kind: 'safety', title: `Reopened · ${e.data.zoneName ?? 'walkway'}`, detail: 'Participant routes use it again.', severity: 'INFO', link: '/safety', at: e.at });
+    });
+    this.realtime.on<Evacuation>('evacuation').subscribe((e) => {
+      const was = this.evacuation().active;
+      this.evacuation.set(e.data);
+      if (e.data.active !== was) this.pushFeed({ kind: 'safety', title: e.data.active ? 'EVACUATION STARTED' : 'Evacuation ended', detail: e.data.message ?? '', severity: e.data.active ? 'CRITICAL' : 'INFO', link: '/safety', at: e.at }, e.data.active);
+    });
     this.realtime.on<{ notice: string | null; level: NoticeLevel | null }>('festival.notice')
       .subscribe((e) => this.notice.set(e.data.notice ? { text: e.data.notice, level: e.data.level ?? 'INFO' } : null));
     this.realtime.on('demo.reset').subscribe(() => {

@@ -101,6 +101,7 @@ export class LineupStore {
       this.syncReminders();
     });
     this.realtime.on('demo.reset').subscribe(() => this.ensureLoaded(true));
+    this.realtime.reconnected.subscribe(() => this.ensureLoaded(true));
   }
 
   async toggleFavorite(p: PerformanceView) {

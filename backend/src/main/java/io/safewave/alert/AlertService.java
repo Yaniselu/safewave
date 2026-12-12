@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -98,6 +99,24 @@ public class AlertService {
         realtime.toOps(a.getFestivalId(), "alert.expired", v);
         audit.record(user.id(), "alert.expire", "alert", id, null);
         return v;
+    }
+
+    private Instant lastSweep = Instant.now().minus(1, ChronoUnit.MINUTES);
+
+    /**
+     * Alerts that reach their expiry time on their own are announced too, so every phone and every
+     * Control screen drops them at the same moment without a reload.
+     */
+    @Scheduled(initialDelay = 15_000, fixedDelay = 15_000)
+    @Transactional(readOnly = true)
+    public void announceExpired() {
+        Instant now = Instant.now();
+        for (Alert a : alerts.findByExpiresAtGreaterThanAndExpiresAtLessThanEqual(lastSweep, now)) {
+            AlertView v = view(a);
+            realtime.toPublic(a.getFestivalId(), "alert.expired", v);
+            realtime.toOps(a.getFestivalId(), "alert.expired", v);
+        }
+        lastSweep = now;
     }
 
     private AlertView view(Alert a) {

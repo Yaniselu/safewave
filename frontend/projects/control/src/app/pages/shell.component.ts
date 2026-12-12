@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, AuthService, BrandComponent, ClockService, IconComponent, SecureSrcDirective, ToastService, errorMessage } from '@sw/shared';
+import { ApiService, AuthService, BrandComponent, ClockService, IconComponent, SecureSrcDirective, TimeAgoPipe, ToastService, errorMessage } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
 interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; adminOnly?: boolean; }
@@ -9,7 +9,7 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
 
 @Component({
   selector: 'sw-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandComponent, IconComponent, SecureSrcDirective],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandComponent, IconComponent, SecureSrcDirective, TimeAgoPipe],
   host: { '(document:keydown)': 'onKey($event)', '(document:click)': 'onDocClick($event)' },
   template: `
     <div class="shell" [class.collapsed]="collapsed()">
@@ -54,6 +54,31 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
             <span class="faint">{{ store.connection() === 'online' ? 'Live' : store.connection() === 'connecting' ? 'Connecting…' : 'Offline' }} · {{ time() }}</span>
           </div>
           <div class="grow"></div>
+          <div class="bell-wrap">
+            <button class="btn round glass-btn bell" (click)="toggleBell()" [attr.aria-expanded]="bellOpen()" aria-haspopup="dialog"
+                    [attr.aria-label]="store.unread() ? store.unread() + ' new notifications' : 'Notifications'" title="Notifications">
+              <sw-icon name="bell" [size]="17" />
+              @if (store.unread() > 0) { <b class="bdg">{{ store.unread() > 99 ? '99+' : store.unread() }}</b> }
+            </button>
+            @if (bellOpen()) {
+              <div class="bell-pop panel" role="dialog" aria-label="Notifications">
+                <div class="bh"><b>Notifications</b><span class="faint">{{ store.connection() === 'online' ? 'Live' : 'Reconnecting…' }}</span>
+                  <button class="btn ghost sm" (click)="store.markAllSeen()">Mark all read</button></div>
+                <div class="btog">
+                  <label><input type="checkbox" [checked]="store.desktop()" (change)="store.setDesktop($any($event.target).checked)" /> Desktop notifications</label>
+                  <label><input type="checkbox" [checked]="store.sound()" (change)="store.setSound($any($event.target).checked)" /> Sound for urgent</label>
+                </div>
+                <div class="blist scroll-thin">
+                  @for (f of store.feed(); track f.id) {
+                    <button class="bi" [class.new]="isNew(f.at)" (click)="openFeed(f.link)">
+                      <span class="bico" [attr.data-k]="f.kind" [class.crit]="f.severity === 'CRITICAL' || f.severity === 'HIGH'"><sw-icon [name]="feedIcon(f.kind)" [size]="14" /></span>
+                      <span class="bt"><b>{{ f.title }}</b>@if (f.detail) { <small>{{ f.detail }}</small> }<small class="faint">{{ f.at | ago }}</small></span>
+                    </button>
+                  } @empty { <p class="faint bempty">Nothing yet. New reports, help requests, alerts and lost items appear here live.</p> }
+                </div>
+              </div>
+            }
+          </div>
           <a class="btn round glass-btn" routerLink="/alerts" title="Alerts" aria-label="Alerts"><sw-icon name="megaphone" [size]="17" /></a>
           <a class="btn round glass-btn" routerLink="/simulation" title="Simulation controls" aria-label="Simulation controls"><sw-icon name="radio" [size]="17" /></a>
           <div class="me-wrap">
@@ -142,6 +167,27 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
     .fest .dot { color: var(--sw-text-3); } .fest .dot.on { color: var(--sw-lime); }
     .grow { flex: 1; }
     .me-wrap { position: relative; }
+    .bell-wrap { position: relative; }
+    .bell { position: relative; }
+    .bdg { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--sw-red); color: #fff; font: 700 10.5px/19px var(--sw-font); text-align: center; border: 2px solid #121315; }
+    .bell-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 45; width: 380px; max-width: calc(100vw - 32px); padding: 12px; border-radius: 22px; display: flex; flex-direction: column; gap: 8px;
+      background: rgba(22, 23, 26, .97); border: 1px solid var(--sw-line-strong); box-shadow: 0 24px 60px rgba(0,0,0,.5); animation: sw-rise .18s var(--sw-ease); }
+    .bh { display: flex; align-items: center; gap: 8px; padding: 0 4px; } .bh b { font-size: 14.5px; } .bh .faint { font-size: 12px; flex: 1; }
+    .btog { display: flex; gap: 14px; flex-wrap: wrap; padding: 6px 4px 8px; border-bottom: 1px solid var(--sw-line); font-size: 12.5px; color: var(--sw-text-2); }
+    .btog label { display: flex; gap: 6px; align-items: center; cursor: pointer; } .btog input { accent-color: var(--sw-lime); }
+    .blist { max-height: min(60vh, 460px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 0 -4px; padding: 0 4px; }
+    .bi { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 9px 8px; border-radius: 14px; border: 0; background: transparent; cursor: pointer; color: inherit; font: inherit; width: 100%; }
+    .bi:hover { background: var(--sw-surface-2); } .bi.new { background: rgba(214, 243, 60, .06); }
+    .bi.new .bt b::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sw-lime); margin-left: 6px; vertical-align: middle; }
+    .bico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--sw-surface-3); color: var(--sw-text-2); }
+    .bico[data-k="help"], .bico.crit { background: rgba(255,77,109,.16); color: #ff8ca1; }
+    .bico[data-k="insight"] { background: rgba(167,139,250,.16); color: #cdbdff; }
+    .bico[data-k="alert"] { background: rgba(214,243,60,.12); color: var(--sw-lime); }
+    .bico[data-k="safety"] { background: rgba(255,201,61,.14); color: var(--sw-yellow); }
+    .bt { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .bt b { font-size: 13px; font-weight: 600; }
+    .bt small { font-size: 12px; color: var(--sw-text-2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .bt small.faint { color: var(--sw-text-3); }
+    .bempty { padding: 18px 8px; font-size: 13px; text-align: center; }
     .me { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px 0 6px; border-radius: var(--sw-radius-pill); cursor: pointer; color: var(--sw-text);
       background: var(--sw-surface); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); }
     .me:hover { background: var(--sw-surface-2); }
@@ -201,6 +247,9 @@ export class ShellComponent implements OnInit {
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
   readonly collapsed = signal(false);
   readonly menuOpen = signal(false);
+  readonly bellOpen = signal(false);
+  /** Unread marker frozen when the panel opens, so items stay highlighted while you read them. */
+  private openedSeen = 0;
   readonly isManager = computed(() => this.auth.hasRole('MANAGER', 'ADMIN'));
   readonly isAdmin = computed(() => this.auth.hasRole('ADMIN'));
   readonly time = computed(() => new Date(this.clock.now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
@@ -246,13 +295,37 @@ export class ShellComponent implements OnInit {
       this.searchBox()?.nativeElement.select();
     } else if (ev.key === 'Escape') {
       this.menuOpen.set(false);
+      if (this.bellOpen()) this.closeBell();
     }
   }
 
   onDocClick(ev: MouseEvent) {
-    if (!this.menuOpen()) return;
-    const wrap = this.host.nativeElement.querySelector('.me-wrap');
-    if (wrap && !wrap.contains(ev.target as Node)) this.menuOpen.set(false);
+    const t = ev.target as Node;
+    if (this.menuOpen() && !this.host.nativeElement.querySelector('.me-wrap')?.contains(t)) this.menuOpen.set(false);
+    if (this.bellOpen() && !this.host.nativeElement.querySelector('.bell-wrap')?.contains(t)) this.closeBell();
+  }
+
+  toggleBell() {
+    if (this.bellOpen()) { this.closeBell(); return; }
+    this.openedSeen = this.store.seenAt();
+    this.bellOpen.set(true);
+    this.menuOpen.set(false);
+  }
+
+  private closeBell() {
+    this.bellOpen.set(false);
+    this.store.markAllSeen();
+  }
+
+  isNew(at: string) { return Date.parse(at) > this.openedSeen; }
+
+  openFeed(link: string | null) {
+    this.closeBell();
+    if (link) this.router.navigateByUrl(link);
+  }
+
+  feedIcon(kind: string): string {
+    return ({ report: 'triangle-alert', help: 'hand-heart', insight: 'sparkles', alert: 'megaphone', lostfound: 'package', safety: 'construction', notification: 'bell' } as Record<string, string>)[kind] ?? 'radio';
   }
 
   search(ev: Event) {

@@ -10,6 +10,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
 
 /**
  * Serves the two single-page apps from one origin: SAFEWAVE MOBILE at / and SAFEWAVE CONTROL at
@@ -18,6 +20,8 @@ import java.io.IOException;
  */
 @Configuration
 public class SpaConfig implements WebMvcConfigurer {
+    private static final List<String> HASHED = List.of("chunk-*.js", "main-*.js", "polyfills-*.js", "styles-*.css", "worker-*.js");
+
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
         // The resource handler sees an empty path for the bare app root, so map it explicitly.
@@ -27,6 +31,18 @@ public class SpaConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // Build output with a content hash in its name never changes: cache it for a year so a repeat
+        // visit (or a phone with a weak festival signal) loads the app without a single network round trip.
+        CacheControl immutable = CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
+        CacheControl assets = CacheControl.maxAge(Duration.ofDays(1)).cachePublic().staleWhileRevalidate(Duration.ofDays(7));
+        for (String app : new String[] {"/control/", "/"}) {
+            String loc = "classpath:/static" + app;
+            registry.addResourceHandler(HASHED.stream().map(h -> app + h).toArray(String[]::new))
+                    .addResourceLocations(loc).setCacheControl(immutable);
+            registry.addResourceHandler(app + "media/**").addResourceLocations(loc + "media/").setCacheControl(immutable);
+            registry.addResourceHandler(app + "img/**").addResourceLocations(loc + "img/").setCacheControl(assets);
+            registry.addResourceHandler(app + "assets/**").addResourceLocations(loc + "assets/").setCacheControl(assets);
+        }
         registry.addResourceHandler("/control/**")
                 .addResourceLocations("classpath:/static/control/")
                 .setCacheControl(CacheControl.noCache())

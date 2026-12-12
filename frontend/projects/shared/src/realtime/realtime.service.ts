@@ -18,6 +18,13 @@ export class RealtimeService {
   private readonly wanted = new Set<string>();
   private readonly active = new Map<string, StompSubscription>();
   readonly state = signal<ConnectionState>('offline');
+  private readonly resync = new Subject<void>();
+  private connectedOnce = false;
+  /**
+   * Fires after every reconnect (not the first connect). Events sent while the socket was down are
+   * lost, so stores reload their state from the API when this fires.
+   */
+  readonly reconnected: Observable<void> = this.resync.asObservable();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.disconnect());
@@ -42,6 +49,8 @@ export class RealtimeService {
         this.state.set('online');
         this.active.clear();
         this.wanted.forEach((d) => this.doSubscribe(d));
+        if (this.connectedOnce) this.resync.next();
+        this.connectedOnce = true;
       },
       onWebSocketClose: () => this.state.set('offline'),
       onStompError: () => this.state.set('offline'),
@@ -52,6 +61,7 @@ export class RealtimeService {
   disconnect() {
     this.client?.deactivate();
     this.client = null;
+    this.connectedOnce = false;
     this.active.clear();
     this.wanted.clear();
     this.state.set('offline');

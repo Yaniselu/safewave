@@ -13,5 +13,7 @@ public interface AlertRepository extends JpaRepository<Alert, UUID> {
     @Query("SELECT a FROM Alert a WHERE a.festivalId = :festivalId AND (a.expiresAt IS NULL OR a.expiresAt > :now) ORDER BY a.publishedAt DESC")
     List<Alert> findActive(UUID festivalId, Instant now);
 
+    List<Alert> findByExpiresAtGreaterThanAndExpiresAtLessThanEqual(Instant after, Instant upTo);
+
     long countByFestivalIdAndPublishedAtAfter(UUID festivalId, Instant after);
 }

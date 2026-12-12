@@ -134,6 +134,10 @@ export class FestivalScene {
   /** Live crowd: zone colours, the heat layer and the pulse on flagged zones. */
   setCrowd(density: Map<string, number>, flagged: Set<string>, selected: string | null) {
     this.flagged = flagged;
+    // Live updates arrive every few seconds; skip the GPU work when nothing visible changed.
+    const key = this.bundle.zones.map((z) => `${Math.round((density.get(z.id) ?? 0) * 100)}${flagged.has(z.id) ? '!' : ''}`).join(',') + '|' + selected;
+    if (key === this.crowdKey) return;
+    this.crowdKey = key;
     this.whenReady(() => {
       for (const z of this.bundle.zones) {
         const d = density.get(z.id) ?? 0;
@@ -142,6 +146,8 @@ export class FestivalScene {
       (this.map.getSource('heat') as GeoJSONSource).setData(this.heatPoints(density));
     });
   }
+
+  private crowdKey = '';
 
   setHeatVisible(v: boolean) { this.whenReady(() => this.map.setLayoutProperty('heat', 'visibility', v ? 'visible' : 'none')); }
 

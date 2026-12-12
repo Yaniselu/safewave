@@ -8,12 +8,13 @@ SAFEWAVE handles location data, health-adjacent help requests and the authority 
 |---|---|---|
 | Organizer powers (assign, publish alerts) | Participant escalates privileges; staff from another festival | Role-based authorization in the filter chain and in services; festival-scoped `AccessService`; staff cannot publish alerts (403) |
 | User sessions | Token theft via XSS; refresh-token theft or replay | Access token only in memory (15 min); refresh token in an HttpOnly, Secure, SameSite=Strict cookie, hashed in the DB, rotated on every use, **reuse revokes the whole family**; strict CSP |
-| Accounts | Credential stuffing, brute force | BCrypt cost 12; lockout after 5 failures (5 min); token-bucket rate limit per IP: 20 requests/min on `/api/auth/*`, a burst of 300 (600/min sustained) on the rest of the API; generic error messages |
+| Accounts | Credential stuffing, brute force | BCrypt cost 12; lockout after 5 failures (5 min); token-bucket rate limits: 20/min per IP on `/api/auth/*` (plus 120/min per network); generic error messages |
 | Participant privacy | Location leaks; photo metadata | Help-request coordinates visible only to the owner and that festival's organizers, wiped 24 h after resolution; uploaded photos re-encoded, EXIF/GPS stripped; files served only to their owner or that festival's organizers |
 | Alert channel | Fake or malicious broadcast | Only MANAGER/ADMIN can publish; AI only *drafts*; every publish is audited |
 | AI | Prompt injection via report text; AI acting on its own | Untrusted text wrapped and labelled as data; outputs parsed to enums and clamped; AI never assigns, dispatches, publishes or lowers priority |
 | Secrets | API keys in frontend or repo | Claude called only from the backend; no keys in any frontend bundle; `.env` gitignored; `prod` refuses to start without `SAFEWAVE_JWT_SECRET` |
 | Uploads | Malicious files, decompression bombs | Magic-byte JPEG/PNG check (the client content type is ignored), 5 MB cap, pixel-count guard, re-encode, `X-Content-Type-Options: nosniff` |
+| Availability | Request floods, slow clients, huge bodies | Per signed-in user: burst 300, 600/min; anonymous per IP: burst 200, 400/min, plus 3,000/min per network; WebSocket handshakes 60/min per IP; JSON bodies capped at 256 KB (413); at most 160 requests in flight, the rest get `503 Retry-After` instead of piling up; Tomcat header cap 16 KB, 15 s connection timeout; DB pool waits at most 4 s |
 | Real-time | Eavesdropping on the ops topic | JWT checked on STOMP CONNECT; every SUBSCRIBE authorized (ops topic: organizers of that festival only; user queue: owner only) |
 
 ## Controls in detail

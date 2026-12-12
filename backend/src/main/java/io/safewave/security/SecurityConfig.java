@@ -97,7 +97,7 @@ public class SecurityConfig {
                         .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
                                 "geolocation=(self), camera=(self), microphone=(), payment=(), usb=()"))
                         .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Opener-Policy", "same-origin")))
-                .addFilterBefore(new RateLimitFilter(rateLimiter), BearerTokenAuthenticationFilter.class);
+                .addFilterBefore(new RateLimitFilter(rateLimiter, jwtService), BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

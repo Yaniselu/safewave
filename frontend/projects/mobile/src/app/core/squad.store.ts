@@ -115,6 +115,7 @@ export class SquadStore {
       if (e.data.reason === 'meetup') this.native.tap();
     });
     this.realtime.on('demo.reset').subscribe(() => this.ensureLoaded(true));
+    this.realtime.reconnected.subscribe(() => this.ensureLoaded(true));
   }
 
   private async send(p: { lat: number; lng: number; accuracy?: number | null; heading?: number | null; simulated: boolean }) {
