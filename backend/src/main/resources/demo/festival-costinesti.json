@@ -1,0 +1,955 @@
+{
+ "festival": {
+  "slug": "costinesti-summer-fest-2026",
+  "name": "Costine\u0219ti Summer Fest 2026",
+  "tagline": "Demo scenario on the real Costine\u0219ti festival grounds",
+  "locationName": "Costine\u0219ti, Constan\u021ba",
+  "centerLat": 43.9641,
+  "centerLng": 28.6447,
+  "defaultZoom": 16.3,
+  "bearing": -17.5,
+  "emergencyInfo": "In a life-threatening emergency call 112 immediately. Medical Tent (Services Hub) is staffed 24/7. Festival staff in orange vests can radio the control room from anywhere on site."
+ },
+ "zones": [
+  {
+   "code": "MAIN_STAGE",
+   "name": "Main Stage",
+   "kind": "STAGE",
+   "capacity": 14000,
+   "description": "Headliner arena. Peak density during evening sets.",
+   "polygon": [
+    [
+     28.643738,
+     43.964497
+    ],
+    [
+     28.643691,
+     43.96441
+    ],
+    [
+     28.64363,
+     43.964328
+    ],
+    [
+     28.643554,
+     43.964251
+    ],
+    [
+     28.643465,
+     43.964181
+    ],
+    [
+     28.643364,
+     43.964118
+    ],
+    [
+     28.643253,
+     43.964064
+    ],
+    [
+     28.643002,
+     43.963983
+    ],
+    [
+     28.642866,
+     43.963957
+    ],
+    [
+     28.642583,
+     43.963937
+    ],
+    [
+     28.642296,
+     43.96396
+    ],
+    [
+     28.642018,
+     43.964023
+    ],
+    [
+     28.641765,
+     43.964124
+    ],
+    [
+     28.641652,
+     43.964188
+    ],
+    [
+     28.641549,
+     43.964258
+    ],
+    [
+     28.641458,
+     43.964336
+    ],
+    [
+     28.641381,
+     43.964419
+    ],
+    [
+     28.641317,
+     43.964506
+    ],
+    [
+     28.641268,
+     43.964597
+    ],
+    [
+     28.641235,
+     43.96469
+    ],
+    [
+     28.641218,
+     43.964785
+    ],
+    [
+     28.641216,
+     43.964879
+    ],
+    [
+     28.641231,
+     43.964972
+    ],
+    [
+     28.641262,
+     43.965063
+    ],
+    [
+     28.641309,
+     43.96515
+    ],
+    [
+     28.64137,
+     43.965232
+    ],
+    [
+     28.641446,
+     43.965309
+    ],
+    [
+     28.641535,
+     43.965379
+    ],
+    [
+     28.641636,
+     43.965442
+    ],
+    [
+     28.641747,
+     43.965496
+    ],
+    [
+     28.641998,
+     43.965577
+    ],
+    [
+     28.642134,
+     43.965603
+    ],
+    [
+     28.642417,
+     43.965623
+    ],
+    [
+     28.642704,
+     43.9656
+    ],
+    [
+     28.642982,
+     43.965537
+    ],
+    [
+     28.643235,
+     43.965436
+    ],
+    [
+     28.643348,
+     43.965372
+    ],
+    [
+     28.643451,
+     43.965302
+    ],
+    [
+     28.643542,
+     43.965224
+    ],
+    [
+     28.643619,
+     43.965141
+    ],
+    [
+     28.643683,
+     43.965054
+    ],
+    [
+     28.643732,
+     43.964963
+    ],
+    [
+     28.643765,
+     43.96487
+    ],
+    [
+     28.643782,
+     43.964775
+    ],
+    [
+     28.643784,
+     43.964681
+    ],
+    [
+     28.643769,
+     43.964588
+    ],
+    [
+     28.643738,
+     43.964497
+    ]
+   ],
+   "centerLat": 43.96478,
+   "centerLng": 28.6425,
+   "sortOrder": 0
+  },
+  {
+   "code": "SUNSET_STAGE",
+   "name": "Sunset Stage",
+   "kind": "STAGE",
+   "capacity": 9000,
+   "description": "Second stage, facing the sea. House and electronic line-up.",
+   "polygon": [
+    [
+     28.64639,
+     43.964128
+    ],
+    [
+     28.646347,
+     43.964047
+    ],
+    [
+     28.646289,
+     43.96397
+    ],
+    [
+     28.646217,
+     43.963898
+    ],
+    [
+     28.646132,
+     43.963833
+    ],
+    [
+     28.645929,
+     43.963725
+    ],
+    [
+     28.645813,
+     43.963683
+    ],
+    [
+     28.64556,
+     43.963627
+    ],
+    [
+     28.645288,
+     43.96361
+    ],
+    [
+     28.645013,
+     43.963632
+    ],
+    [
+     28.644746,
+     43.963693
+    ],
+    [
+     28.644502,
+     43.963789
+    ],
+    [
+     28.644293,
+     43.963916
+    ],
+    [
+     28.644206,
+     43.963989
+    ],
+    [
+     28.64413,
+     43.964068
+    ],
+    [
+     28.644068,
+     43.96415
+    ],
+    [
+     28.64402,
+     43.964236
+    ],
+    [
+     28.643988,
+     43.964323
+    ],
+    [
+     28.64397,
+     43.964412
+    ],
+    [
+     28.643968,
+     43.9645
+    ],
+    [
+     28.643981,
+     43.964587
+    ],
+    [
+     28.64401,
+     43.964672
+    ],
+    [
+     28.644053,
+     43.964753
+    ],
+    [
+     28.644111,
+     43.96483
+    ],
+    [
+     28.644183,
+     43.964902
+    ],
+    [
+     28.644268,
+     43.964967
+    ],
+    [
+     28.644471,
+     43.965075
+    ],
+    [
+     28.644587,
+     43.965117
+    ],
+    [
+     28.64484,
+     43.965173
+    ],
+    [
+     28.645112,
+     43.96519
+    ],
+    [
+     28.645387,
+     43.965168
+    ],
+    [
+     28.645654,
+     43.965107
+    ],
+    [
+     28.645898,
+     43.965011
+    ],
+    [
+     28.646107,
+     43.964884
+    ],
+    [
+     28.646194,
+     43.964811
+    ],
+    [
+     28.64627,
+     43.964732
+    ],
+    [
+     28.646332,
+     43.96465
+    ],
+    [
+     28.64638,
+     43.964564
+    ],
+    [
+     28.646412,
+     43.964477
+    ],
+    [
+     28.64643,
+     43.964388
+    ],
+    [
+     28.646432,
+     43.9643
+    ],
+    [
+     28.646419,
+     43.964213
+    ],
+    [
+     28.64639,
+     43.964128
+    ]
+   ],
+   "centerLat": 43.9644,
+   "centerLng": 28.6452,
+   "sortOrder": 1
+  },
+  {
+   "code": "FOOD_COURT",
+   "name": "Food Court",
+   "kind": "FOOD",
+   "capacity": 3500,
+   "description": "Food trucks, seating and the central water refill.",
+   "polygon": [
+    [
+     28.643064,
+     43.963067
+    ],
+    [
+     28.643274,
+     43.96355
+    ],
+    [
+     28.645536,
+     43.963033
+    ],
+    [
+     28.645326,
+     43.96255
+    ],
+    [
+     28.643064,
+     43.963067
+    ]
+   ],
+   "centerLat": 43.96305,
+   "centerLng": 28.6443,
+   "sortOrder": 2
+  },
+  {
+   "code": "SOUTH_GATE",
+   "name": "South Gate \u00b7 Entry A",
+   "kind": "ENTRANCE",
+   "capacity": 2500,
+   "description": "Main entrance from Costine\u0219ti centre. Ticket and bag checks.",
+   "polygon": [
+    [
+     28.644346,
+     43.962106
+    ],
+    [
+     28.644526,
+     43.96252
+    ],
+    [
+     28.645954,
+     43.962194
+    ],
+    [
+     28.645774,
+     43.96178
+    ],
+    [
+     28.644346,
+     43.962106
+    ]
+   ],
+   "centerLat": 43.96215,
+   "centerLng": 28.64515,
+   "sortOrder": 3
+  },
+  {
+   "code": "NORTH_GATE",
+   "name": "North Gate \u00b7 Entry B",
+   "kind": "ENTRANCE",
+   "capacity": 1500,
+   "description": "Entrance from the camping area. Usually the faster gate.",
+   "polygon": [
+    [
+     28.642051,
+     43.966404
+    ],
+    [
+     28.642201,
+     43.966749
+    ],
+    [
+     28.643749,
+     43.966396
+    ],
+    [
+     28.643599,
+     43.966051
+    ],
+    [
+     28.642051,
+     43.966404
+    ]
+   ],
+   "centerLat": 43.9664,
+   "centerLng": 28.6429,
+   "sortOrder": 4
+  },
+  {
+   "code": "BEACH_CLUB",
+   "name": "Beach Club",
+   "kind": "BEACH",
+   "capacity": 4000,
+   "description": "Daytime beach area with lifeguards on duty until 19:00.",
+   "polygon": [
+    [
+     28.64775,
+     43.9615
+    ],
+    [
+     28.64703,
+     43.9615
+    ],
+    [
+     28.64737,
+     43.962
+    ],
+    [
+     28.64828,
+     43.963
+    ],
+    [
+     28.64863,
+     43.9635
+    ],
+    [
+     28.64872,
+     43.964
+    ],
+    [
+     28.64944,
+     43.964
+    ],
+    [
+     28.64935,
+     43.9635
+    ],
+    [
+     28.649,
+     43.963
+    ],
+    [
+     28.64809,
+     43.962
+    ],
+    [
+     28.64775,
+     43.9615
+    ]
+   ],
+   "centerLat": 43.96275,
+   "centerLng": 28.648357,
+   "sortOrder": 5
+  },
+  {
+   "code": "SERVICES",
+   "name": "Medical & Services Hub",
+   "kind": "SERVICE",
+   "capacity": 800,
+   "description": "Main medical tent, lost & found, lockers and charging.",
+   "polygon": [
+    [
+     28.646088,
+     43.963585
+    ],
+    [
+     28.64635,
+     43.964189
+    ],
+    [
+     28.647112,
+     43.964015
+    ],
+    [
+     28.64685,
+     43.963411
+    ],
+    [
+     28.646088,
+     43.963585
+    ]
+   ],
+   "centerLat": 43.9638,
+   "centerLng": 28.6466,
+   "sortOrder": 6
+  },
+  {
+   "code": "CHILL_ZONE",
+   "name": "Chill Zone",
+   "kind": "CHILL",
+   "capacity": 1800,
+   "description": "Hammocks, shade and quiet space between the stages.",
+   "polygon": [
+    [
+     28.645971,
+     43.964986
+    ],
+    [
+     28.646196,
+     43.965504
+    ],
+    [
+     28.647029,
+     43.965314
+    ],
+    [
+     28.646804,
+     43.964796
+    ],
+    [
+     28.645971,
+     43.964986
+    ]
+   ],
+   "centerLat": 43.96515,
+   "centerLng": 28.6465,
+   "sortOrder": 7
+  },
+  {
+   "code": "CAMPING",
+   "name": "Festival Camping",
+   "kind": "CAMPING",
+   "capacity": 6000,
+   "description": "Official camping. Showers and 24/7 info desk.",
+   "polygon": [
+    [
+     28.638239,
+     43.959013
+    ],
+    [
+     28.638236,
+     43.958883
+    ],
+    [
+     28.637693,
+     43.95889
+    ],
+    [
+     28.637697,
+     43.95902
+    ],
+    [
+     28.638239,
+     43.959013
+    ]
+   ],
+   "centerLat": 43.958951,
+   "centerLng": 28.637966,
+   "sortOrder": 8
+  }
+ ],
+ "venues": [
+  {
+   "kind": "STAGE",
+   "name": "Main Stage",
+   "zone": "MAIN_STAGE",
+   "lat": 43.965009,
+   "lng": 28.6415,
+   "description": "Headliners from 22:00",
+   "openHours": "16:00 \u2013 04:00",
+   "heightM": 18,
+   "footprint": [
+    [
+     28.641303,
+     43.964826
+    ],
+    [
+     28.641483,
+     43.96524
+    ],
+    [
+     28.641697,
+     43.965191
+    ],
+    [
+     28.641517,
+     43.964777
+    ],
+    [
+     28.641303,
+     43.964826
+    ]
+   ]
+  },
+  {
+   "kind": "STAGE",
+   "name": "Sunset Stage",
+   "zone": "SUNSET_STAGE",
+   "lat": 43.964182,
+   "lng": 28.646152,
+   "description": "Sunset sessions from 18:00",
+   "openHours": "14:00 \u2013 06:00",
+   "heightM": 13,
+   "footprint": [
+    [
+     28.645995,
+     43.964047
+    ],
+    [
+     28.646131,
+     43.964358
+    ],
+    [
+     28.646309,
+     43.964317
+    ],
+    [
+     28.646174,
+     43.964007
+    ],
+    [
+     28.645995,
+     43.964047
+    ]
+   ]
+  },
+  {
+   "kind": "MEDICAL",
+   "name": "Medical Tent",
+   "zone": "SERVICES",
+   "lat": 43.963886,
+   "lng": 28.646638,
+   "description": "Doctors and paramedics, 24/7",
+   "openHours": "24/7",
+   "heightM": 4,
+   "footprint": [
+    [
+     28.646465,
+     43.96385
+    ],
+    [
+     28.646525,
+     43.963988
+    ],
+    [
+     28.64681,
+     43.963923
+    ],
+    [
+     28.64675,
+     43.963785
+    ],
+    [
+     28.646465,
+     43.96385
+    ]
+   ]
+  },
+  {
+   "kind": "MEDICAL",
+   "name": "First Aid \u00b7 Main Stage",
+   "zone": "MAIN_STAGE",
+   "lat": 43.964008,
+   "lng": 28.642557,
+   "description": "Paramedic post",
+   "openHours": "16:00 \u2013 05:00",
+   "heightM": 0
+  },
+  {
+   "kind": "MEDICAL",
+   "name": "First Aid \u00b7 Beach",
+   "zone": "BEACH_CLUB",
+   "lat": 43.9627,
+   "lng": 28.6486,
+   "description": "Lifeguards and first aid",
+   "openHours": "10:00 \u2013 20:00",
+   "heightM": 0
+  },
+  {
+   "kind": "INFO",
+   "name": "Info Point \u00b7 South Gate",
+   "zone": "SOUTH_GATE",
+   "lat": 43.962259,
+   "lng": 28.644674,
+   "description": "Maps, lost & found drop-off",
+   "openHours": "12:00 \u2013 06:00",
+   "heightM": 0
+  },
+  {
+   "kind": "INFO",
+   "name": "Info Point \u00b7 North Gate",
+   "zone": "NORTH_GATE",
+   "lat": 43.966278,
+   "lng": 28.643436,
+   "description": "Camping help desk",
+   "openHours": "24/7",
+   "heightM": 0
+  },
+  {
+   "kind": "WATER",
+   "name": "Water Refill",
+   "zone": "FOOD_COURT",
+   "lat": 43.96305,
+   "lng": 28.6443,
+   "description": "Free drinking water",
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "WATER",
+   "name": "Water Refill",
+   "zone": "MAIN_STAGE",
+   "lat": 43.965275,
+   "lng": 28.643239,
+   "description": "Free drinking water",
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "WATER",
+   "name": "Water Refill",
+   "zone": "SUNSET_STAGE",
+   "lat": 43.965086,
+   "lng": 28.645106,
+   "description": "Free drinking water",
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "TOILET",
+   "name": "Toilets",
+   "zone": "MAIN_STAGE",
+   "lat": 43.965562,
+   "lng": 28.642317,
+   "description": null,
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "TOILET",
+   "name": "Toilets",
+   "zone": "FOOD_COURT",
+   "lat": 43.962832,
+   "lng": 28.645252,
+   "description": null,
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "TOILET",
+   "name": "Toilets",
+   "zone": "SUNSET_STAGE",
+   "lat": 43.963663,
+   "lng": 28.645272,
+   "description": null,
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "BAR",
+   "name": "Main Bar",
+   "zone": "MAIN_STAGE",
+   "lat": 43.964848,
+   "lng": 28.643446,
+   "description": null,
+   "openHours": "16:00 \u2013 04:00",
+   "heightM": 0
+  },
+  {
+   "kind": "BAR",
+   "name": "Sea Breeze Bar",
+   "zone": "BEACH_CLUB",
+   "lat": 43.96345,
+   "lng": 28.649,
+   "description": null,
+   "openHours": "10:00 \u2013 02:00",
+   "heightM": 0
+  },
+  {
+   "kind": "FOOD",
+   "name": "Street Food Trucks",
+   "zone": "FOOD_COURT",
+   "lat": 43.962997,
+   "lng": 28.644866,
+   "description": null,
+   "openHours": "12:00 \u2013 05:00",
+   "heightM": 0
+  },
+  {
+   "kind": "FOOD",
+   "name": "Vegan Corner",
+   "zone": "FOOD_COURT",
+   "lat": 43.963148,
+   "lng": 28.643623,
+   "description": null,
+   "openHours": "12:00 \u2013 03:00",
+   "heightM": 0
+  },
+  {
+   "kind": "CHARGING",
+   "name": "Charging Station",
+   "zone": "SERVICES",
+   "lat": 43.963659,
+   "lng": 28.646303,
+   "description": "Free phone charging",
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "LOCKER",
+   "name": "Lockers",
+   "zone": "SERVICES",
+   "lat": 43.963561,
+   "lng": 28.646732,
+   "description": null,
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "SECURITY",
+   "name": "Security Post",
+   "zone": "SOUTH_GATE",
+   "lat": 43.961955,
+   "lng": 28.645589,
+   "description": null,
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "ENTRANCE",
+   "name": "Entry A",
+   "zone": "SOUTH_GATE",
+   "lat": 43.961977,
+   "lng": 28.645075,
+   "description": null,
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "ENTRANCE",
+   "name": "Entry B",
+   "zone": "NORTH_GATE",
+   "lat": 43.966558,
+   "lng": 28.642707,
+   "description": null,
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "EXIT",
+   "name": "Emergency Exit W",
+   "zone": "MAIN_STAGE",
+   "lat": 43.96474,
+   "lng": 28.641017,
+   "description": "Emergency exit to the west access road",
+   "openHours": null,
+   "heightM": 0
+  },
+  {
+   "kind": "EXIT",
+   "name": "Emergency Exit E",
+   "zone": "SUNSET_STAGE",
+   "lat": 43.964354,
+   "lng": 28.646646,
+   "description": "Emergency exit to the coast road",
+   "openHours": null,
+   "heightM": 0
+  }
+ ]
+}

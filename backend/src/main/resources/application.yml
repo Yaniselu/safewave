@@ -1,0 +1,92 @@
+spring:
+  application:
+    name: safewave
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/safewave}
+    username: ${DATABASE_USERNAME:safewave}
+    password: ${DATABASE_PASSWORD:safewave_dev}
+    hikari:
+      maximum-pool-size: ${DATABASE_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
+  web:
+    resources:
+      add-mappings: true
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-exception: false
+  compression:
+    enabled: true
+  servlet:
+    session:
+      tracking-modes: []
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+logging:
+  level:
+    root: INFO
+    io.safewave: INFO
+    org.hibernate.SQL: WARN
+
+safewave:
+  security:
+    # Base64-encoded secret of at least 32 bytes. Required in production; a random
+    # one is generated at startup in dev (sessions then reset on restart).
+    jwt-secret: ${SAFEWAVE_JWT_SECRET:}
+    jwt-issuer: safewave
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+    # Cookies are Secure by default. Only local HTTP development turns this off.
+    secure-cookies: ${SAFEWAVE_SECURE_COOKIES:true}
+    allowed-origins: ${SAFEWAVE_ALLOWED_ORIGINS:}
+    login-max-failures: 5
+    login-lockout: 5m
+  ai:
+    # Claude is used when ANTHROPIC_API_KEY is set; otherwise the transparent rule-based engine runs.
+    enabled: ${SAFEWAVE_AI_ENABLED:true}
+    model: ${SAFEWAVE_AI_MODEL:claude-opus-5-5}
+    timeout: 20s
+    duplicate-window: 30m
+    attention-window: 15m
+    attention-threshold: 3
+  crowd:
+    simulator-enabled: ${SAFEWAVE_SIMULATOR:true}
+    tick: 5s
+  privacy:
+    # Precise help-request locations are wiped this long after resolution.
+    location-retention: 24h
+  demo:
+    enabled: ${SAFEWAVE_DEMO:true}
+    participant-password: ${SAFEWAVE_DEMO_PARTICIPANT_PASSWORD:Festival2026!}
+    staff-password: ${SAFEWAVE_DEMO_STAFF_PASSWORD:ControlRoom2026!}
