@@ -48,8 +48,14 @@ public class SecurityConfig {
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
-            "frame-ancestors 'none'",
-            "upgrade-insecure-requests");
+            "frame-ancestors 'none'");
+
+    /**
+     * Sent only on HTTPS requests (including behind a TLS-terminating proxy, via forwarded headers).
+     * On plain http://localhost, WebKit (Safari, and the WKWebView inside the iOS shell) upgrades every
+     * script and stylesheet to https://localhost and the page loads blank, so local runs must not send it.
+     */
+    static final String CSP_HTTPS = CSP + "; upgrade-insecure-requests";
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, JwtService jwtService, RateLimiter rateLimiter, SecurityProperties props) throws Exception {
@@ -83,7 +89,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(ProblemResponses::unauthorized)
                         .accessDeniedHandler(ProblemResponses::forbidden))
                 .headers(h -> h
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(CSP))
+                        .addHeaderWriter((request, response) -> response.setHeader("Content-Security-Policy",
+                                request.isSecure() ? CSP_HTTPS : CSP))
                         .frameOptions(f -> f.deny())
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                         .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31536000))

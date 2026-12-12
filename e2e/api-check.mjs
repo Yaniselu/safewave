@@ -65,6 +65,8 @@ check('forged token rejected', (await fetch(`${B}/api/me`, { headers: { Authoriz
 check('unknown API path is 404', (await m.get('/api/does-not-exist')).status === 404);
 const headers = (await fetch(`${B}/`)).headers;
 check('CSP header present', (headers.get('content-security-policy') ?? '').includes("script-src 'self'"));
+// On plain http (local / iOS simulator) WebKit would upgrade every asset to https and show a blank page.
+check('no https upgrade over plain http', !B.startsWith('http:') || !(headers.get('content-security-policy') ?? '').includes('upgrade-insecure-requests'));
 check('clickjacking protection', headers.get('x-frame-options') === 'DENY');
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
