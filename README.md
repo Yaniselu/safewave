@@ -41,6 +41,13 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 - Sign in with Apple / Continue with Google buttons (need the native shell, see [docs/APP-STORE.md](docs/APP-STORE.md)), in-app account deletion, privacy policy and terms.
 - Official alerts and personal notifications delivered live; an inbox; lost & found; event feedback.
 
+**Daily rewards (mobile)**
+- **Check-in streak**: one tap a day, 10 points on day one up to 40 from day seven. A **streak shield** saves the streak if you miss exactly one day.
+- **Daily wheel** with 12 slices: points (10 to a 500 jackpot), an extra spin, a streak shield, a free-water voucher, and three "no win" slices. The draw happens on the server (`SecureRandom`, weights out of 1000, about 38% of spins win nothing); the app only animates it and shows the exact odds.
+- **Daily missions** (check in, spin, check the crowd map, plan a route, ask Velo AI) with a bonus for finishing all of them; **14 badges** for streaks, luck, navigation and the shop.
+- **Wallet limit of 2,000 points**: anything earned above it is lost, so points get spent. **Shop**: profile-photo frames, power-ups and festival vouchers (free water, phone charging, 10% off merch, fast-lane entry). Vouchers get a single-use 8-character code that staff check in Control → *Vouchers*.
+- Reports and help requests are deliberately **never rewarded**, so points can't encourage false reports.
+
 **Organizer (control, Angular)**
 - Overview: KPIs, live map with incident pins, zone density list, AI briefing, live activity feed, crowd-risk forecast.
 - Incidents: filters, AI triage, priority, assignment, internal notes, public updates, related reports, full timeline.

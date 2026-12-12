@@ -87,7 +87,7 @@
           </div>
 
           @if (r.description) { <p class="descr">“{{ r.description }}”</p> }
-          @if (r.photoUrl) { <img class="photo" [src]="r.photoUrl" alt="Photo attached to the report" loading="lazy" /> }
+          @if (r.photoUrl) { <img class="photo" [swSecureSrc]="r.photoUrl" alt="Photo attached to the report" loading="lazy" /> }
 
           <section class="ai-box">
             <div class="aih"><span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI triage</span>

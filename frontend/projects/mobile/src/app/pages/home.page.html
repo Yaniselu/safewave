@@ -4,7 +4,9 @@
     <!-- Top bar: avatar pill + round glass buttons, like the reference header -->
     <header class="top">
       <a class="me" routerLink="/profile" aria-label="Your profile">
-        @if (auth.user()?.avatarUrl; as url) { <img class="av" [src]="url" alt="" /> } @else { <span class="av">{{ initials() }}</span> }
+        <span class="avr" [class.framed]="!!rewards.frame()" [style.background]="rewards.frame()">
+          @if (auth.user()?.avatarUrl; as url) { <img class="av" [swSecureSrc]="url" alt="" /> } @else { <span class="av">{{ initials() }}</span> }
+        </span>
         <span class="who"><small>{{ greeting() }}</small><b>{{ firstName() || 'Welcome' }}</b></span>
       </a>
       <div class="tops">
@@ -20,6 +22,18 @@
       <a class="ticket ok rise" style="--d: 1" routerLink="/ticket"><sw-icon name="badge-check" [size]="17" /><span><b>{{ t.ticketType }}</b><small>Ticket verified · {{ dayLabel() }}</small></span><sw-icon name="chevron-right" [size]="16" class="r" /></a>
     } @else if (store.festival()?.status !== 'ENDED') {
       <a class="ticket rise" style="--d: 1" routerLink="/ticket"><sw-icon name="qr-code" [size]="17" /><span><b>Going to {{ store.festival()?.name ?? 'the festival' }}?</b><small>Verify your ticket for faster help</small></span><sw-icon name="chevron-right" [size]="16" class="r" /></a>
+    }
+
+    <!-- Daily rewards: streak, check-in, wheel -->
+    @if (rewards.state(); as rw) {
+      <a class="daily panel rise" style="--d: 2" routerLink="/rewards" [class.ready]="rewards.pending()">
+        <span class="fl" [class.hot]="rw.streak > 0"><sw-icon name="flame" [size]="20" /><b>{{ rw.streak }}</b></span>
+        <span class="dt">
+          <b>@if (!rw.checkedInToday) { Check in for +{{ checkInPts() }} points } @else if (rewards.spinsLeft() > 0) { Your daily spin is ready } @else { Daily rewards }</b>
+          <small><sw-icon name="coins" [size]="12" /> {{ rw.balance }} / {{ rw.max }} points · {{ rewards.earnedBadges() }} badges</small>
+        </span>
+        <span class="go-r">@if (rewards.pending()) { <i class="bd"></i> }<sw-icon name="gift" [size]="18" /></span>
+      </a>
     }
 
     @if (staff()) {

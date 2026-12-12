@@ -3,14 +3,14 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, IconComponent, LostFoundItem, TimeAgoPipe, ToastService, errorMessage, preparePhoto } from '@sw/shared';
+import { ApiService, IconComponent, LostFoundItem, TimeAgoPipe, ToastService, errorMessage, preparePhoto , SecureSrcDirective } from '@sw/shared';
 import { FestivalStore } from '../core/festival.store';
 
 const STATUS: Record<LostFoundItem['status'], string> = { OPEN: 'Searching', MATCHED: 'Possible match', CLAIMED: 'Returned', CLOSED: 'Closed' };
 
 @Component({
   selector: 'sw-lost-found',
-  imports: [IonContent, FormsModule, RouterLink, IconComponent, TimeAgoPipe],
+  imports: [IonContent, FormsModule, RouterLink, IconComponent, SecureSrcDirective, TimeAgoPipe],
   template: `
     <ion-content>
       <div class="page-pad">
@@ -43,7 +43,7 @@ const STATUS: Record<LostFoundItem['status'], string> = { OPEN: 'Searching', MAT
         <h2 class="section-title">My items</h2>
         @for (i of items(); track i.id) {
           <div class="item panel">
-            @if (i.photoUrl) { <img [src]="i.photoUrl" alt="" /> } @else { <span class="ph"><sw-icon name="package-search" /></span> }
+            @if (i.photoUrl) { <img [swSecureSrc]="i.photoUrl" alt="" /> } @else { <span class="ph"><sw-icon name="package-search" /></span> }
             <div class="grow"><b>{{ i.title }}</b><small class="faint">{{ i.kind === 'LOST' ? 'Lost' : 'Found' }}@if (i.zoneName) { · {{ i.zoneName }} } · {{ i.createdAt | ago }}</small></div>
             <span class="chip" [class.green]="i.status === 'MATCHED' || i.status === 'CLAIMED'">{{ status[i.status] }}</span>
           </div>

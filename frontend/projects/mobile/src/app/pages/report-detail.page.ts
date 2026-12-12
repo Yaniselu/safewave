@@ -3,11 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, IconComponent, MyReport, RealtimeService, STATUS_LABEL, TimeAgoPipe, clock, errorMessage } from '@sw/shared';
+import { ApiService, IconComponent, MyReport, RealtimeService, STATUS_LABEL, TimeAgoPipe, clock, errorMessage , SecureSrcDirective } from '@sw/shared';
 
 @Component({
   selector: 'sw-report-detail',
-  imports: [IonContent, RouterLink, IconComponent, TimeAgoPipe],
+  imports: [IonContent, RouterLink, IconComponent, SecureSrcDirective, TimeAgoPipe],
   template: `
     <ion-content>
       <div class="page-head">
@@ -25,7 +25,7 @@ import { ApiService, IconComponent, MyReport, RealtimeService, STATUS_LABEL, Tim
             </div>
             @if (r.zoneName) { <p class="where"><sw-icon name="map-pin" [size]="15" /> {{ r.zoneName }}</p> }
             @if (r.description) { <p class="desc">“{{ r.description }}”</p> }
-            @if (r.photoUrl) { <img class="photo" [src]="r.photoUrl" alt="Photo attached to the report" /> }
+            @if (r.photoUrl) { <img class="photo" [swSecureSrc]="r.photoUrl" alt="Photo attached to the report" /> }
           </div>
           <h2 class="h">Updates</h2>
           <ol class="timeline">

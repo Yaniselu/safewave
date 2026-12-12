@@ -30,11 +30,14 @@ interface CamState { tx: number; tz: number; radius: number; theta: number; phi:
 
 const FOV = 42;
 const MAX_PEOPLE = 3600;
-const SKY_TOP = '#6f9fe0', SKY_MID = '#b9d2f0', HORIZON = '#f2d2ae';
+// Dusk palette: the festival at blue hour, so the map sits naturally inside the dark UI.
+const SKY_TOP = '#0b0f24', SKY_MID = '#2b2a57', HORIZON = '#6b4a6a';
+const FOG = '#3a3150';
 const PEOPLE_COLORS = ['#ff5d73', '#ffd166', '#06d6a0', '#3aa0ff', '#ef476f', '#f78c6b', '#83d483', '#f4f4f0', '#26272b', '#8e7dff', '#ff9f1c', '#2ec4b6', '#e9c46a', '#c77dff'];
-const WALLS = ['#f4efe6', '#efe5d3', '#e8dcc5', '#f7f2ea', '#e2e5e7', '#f1e3cf', '#e9e0d6'];
-const ROOFS = ['#c2573a', '#b4492f', '#d0704c', '#9a4a36', '#6f7a86', '#a59d93', '#c9643f', '#7d8b74'];
-const CANOPY = ['#4f8a3a', '#5f9b45', '#3f7a34', '#6aa84f', '#7fb35a', '#4c9a52'];
+const WALLS = ['#d9d3c8', '#d2c9b8', '#cbc1ae', '#dcd6cc', '#c8ccd0', '#d6cab8', '#cfc6bb'];
+const ROOFS = ['#8a5446', '#7a4a40', '#94604f', '#6b4a44', '#55606e', '#6f6a70', '#8c5a48', '#5c6a62'];
+const CANOPY = ['#2f5a3c', '#386845', '#2a5236', '#3f7048', '#467a4f', '#2f6343'];
+const LAMP = '#ffc978';
 const TENTS = ['#ff6b6b', '#ffd93d', '#6bcB77', '#4d96ff', '#ff922b', '#b197fc', '#22b8cf', '#f06595', '#94d82d'];
 const BEAMS = [0xd6f33c, 0xff4fd8, 0x4fd8ff, 0xffffff, 0xa78bfa];
 
@@ -94,7 +97,7 @@ export class FestivalScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.compact ? 1.5 : 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.3;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const canvas = this.renderer.domElement;
@@ -146,20 +149,21 @@ export class FestivalScene {
 
     const sea = polys('sea');
     if (sea.length) this.addSea(sea);
-    this.addFlat(polys('green'), '#6c9b4c', -8, noise, 1 / 10);
-    this.addFlat(polys('sand'), '#ecd8a6', -7, noise, 1 / 6);
-    this.addFlat(polys('site'), '#d9c08d', -6, noise, 1 / 7);
-    this.addFlat(polys('plaza'), '#eadcb9', -5.5, noise, 1 / 5);
+    this.addFlat(polys('green'), '#3f6a4c', -8, noise, 1 / 10);
+    this.addFlat(polys('sand'), '#c9b48a', -7, noise, 1 / 6);
+    this.addFlat(polys('site'), '#a09276', -6, noise, 1 / 7);
+    this.addFlat(polys('plaza'), '#b5a88a', -5.5, noise, 1 / 5);
     const roads = byKind('road').filter((f) => f.geometry.type === 'LineString');
     const lines = (tier: string) => roads.filter((r) => (r.properties.tier ?? 'path') === tier).map((r) => (r.geometry.coordinates as LngLat[]).map(([lng, lat]) => this.proj.en(lng, lat)));
-    this.addRibbon(lines('path'), 2.6, '#e3d6b6', -5);
+    this.addRibbon(lines('path'), 2.6, '#8d846f', -5);
     // Festival walkways (the routing network): wide paved promenades, as on the site plan.
-    this.addRibbon(lines('walk'), 5.5, '#efe4c6', -4.5);
-    this.addRibbon(lines('minor'), 6, '#64676e', -4);
-    this.addRibbon(lines('major'), 9.5, '#4a4d54', -3);
+    this.addRibbon(lines('walk'), 5.5, '#e0d4b2', -4.5);
+    this.addRibbon(lines('minor'), 6, '#3b3e49', -4);
+    this.addRibbon(lines('major'), 9.5, '#2c2f39', -3);
     this.addDashes(lines('major'));
     this.addBuildings(byKind('building'));
     this.addTrees(polys('green'));
+    this.addLamps([...lines('walk'), ...lines('major')]);
   }
 
   /** Live crowd: zone colours, curtains, heat layer and the number of people drawn. */
@@ -498,13 +502,17 @@ export class FestivalScene {
 
   private buildEnvironment() {
     this.scene.background = this.gradientTexture([SKY_TOP, SKY_MID, HORIZON]);
-    this.scene.fog = new THREE.Fog(HORIZON, 1500, 6000);
+    this.scene.fog = new THREE.Fog(FOG, 1500, 6000);
 
-    this.scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x8a7350, 1.3));
-    const sun = new THREE.DirectionalLight(0xffd8ae, 2.9);
+    this.scene.add(new THREE.HemisphereLight(0xb9c3ff, 0x4a3a52, 2.1));
+    // Low warm sun just above the horizon, plus a cool fill from the sea side.
+    const sun = new THREE.DirectionalLight(0xffc49a, 2.7);
+    const fill = new THREE.DirectionalLight(0x7f8cff, 0.55);
+    fill.position.set(900, 400, -300);
+    this.scene.add(fill);
     const cx = (this.site.minX + this.site.maxX) / 2, cz = -(this.site.minY + this.site.maxY) / 2;
     const ext = Math.max(this.site.maxX - this.site.minX, this.site.maxY - this.site.minY) / 2 + 380;
-    sun.position.set(cx - 620, 560, cz + 300);
+    sun.position.set(cx - 720, 420, cz + 360);
     sun.target.position.set(cx, 0, cz);
     sun.castShadow = true;
     sun.shadow.mapSize.set(this.opts.compact ? 1024 : 2048, this.opts.compact ? 1024 : 2048);
@@ -540,7 +548,7 @@ export class FestivalScene {
     tex.repeat.set(1 / 38, 1 / 38);
     this.water = tex;
     const mat = new THREE.MeshPhongMaterial({
-      color: '#1d8fb8', specular: '#fff1d6', shininess: 120, normalMap: tex, normalScale: new THREE.Vector2(0.55, 0.55), depthWrite: false,
+      color: '#123f5e', specular: '#ffc9a0', shininess: 140, normalMap: tex, normalScale: new THREE.Vector2(0.55, 0.55), depthWrite: false,
     });
     const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2), mat);
     mesh.renderOrder = -9;
@@ -651,7 +659,7 @@ export class FestivalScene {
         }
       }
     }
-    this.addRibbon(dashes, 0.35, '#f1ede2', -2);
+    this.addRibbon(dashes, 0.35, '#b9b29f', -2);
   }
 
   private addBuildings(features: BaseFeature[]) {
@@ -689,6 +697,57 @@ export class FestivalScene {
     mesh.receiveShadow = true;
     this.rise(mesh, 0.1);
     this.scene.add(mesh);
+  }
+
+  /**
+   * Warm street lamps every ~26 m along the festival walkways and main roads: a thin pole and an
+   * additive glow sprite, so the routes read at dusk. One draw call each.
+   */
+  private addLamps(lines: EN[][]) {
+    const spots: EN[] = [];
+    for (const line of lines) {
+      let carry = 8;
+      for (let i = 0; i < line.length - 1; i++) {
+        const [a, b] = [line[i], line[i + 1]];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 0.1) continue;
+        const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+        let s = carry;
+        for (; s < len; s += 26) {
+          const side = spots.length % 2 ? 1 : -1;
+          spots.push([a[0] + ((b[0] - a[0]) * s) / len + nx * 4.2 * side, a[1] + ((b[1] - a[1]) * s) / len + ny * 4.2 * side]);
+        }
+        carry = s - len;
+      }
+      if (spots.length > 1800) break;
+    }
+    if (!spots.length) return;
+    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.12, 4.6, 4).translate(0, 2.3, 0), this.mat('#2a2c33', 0.5, 0.4), spots.length);
+    const m = new THREE.Matrix4();
+    spots.forEach(([e, n], i) => pole.setMatrixAt(i, m.makeTranslation(e, 0, -n)));
+    this.rise(pole, 0.7);
+    this.scene.add(pole);
+
+    const pos = new Float32Array(spots.length * 3);
+    spots.forEach(([e, n], i) => pos.set([e, 4.7, -n], i * 3));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,240,210,1)');
+    grad.addColorStop(0.18, 'rgba(255,201,120,0.85)');
+    grad.addColorStop(1, 'rgba(255,170,80,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const glow = new THREE.Points(g, new THREE.PointsMaterial({
+      color: LAMP, map: tex, size: 16, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
+    }));
+    glow.renderOrder = 4;
+    this.scene.add(glow);
   }
 
   private addTrees(rings: Ring[][]) {
@@ -991,7 +1050,7 @@ export class FestivalScene {
     const beamGeo = new THREE.ConeGeometry(7, 46, 20, 1, true).translate(0, -23, 0);
     const n = 6;
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: BEAMS[i % BEAMS.length], transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ color: BEAMS[i % BEAMS.length], transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(beamGeo, mat);
       mesh.userData['beam'] = true;
       const pivot = new THREE.Group();
@@ -1147,10 +1206,10 @@ export class FestivalScene {
     const c = document.createElement('canvas');
     c.width = c.height = N;
     const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#a9b675';
+    ctx.fillStyle = '#3e524c';
     ctx.fillRect(0, 0, N, N);
     const rand = rng(17);
-    const tones = ['#9fb06a', '#b7bd7f', '#c2b98a', '#93a862', '#adb87c', '#bfb383'];
+    const tones = ['#3a4f48', '#46594e', '#4b5652', '#36493f', '#44574f', '#4d5550'];
     for (let i = 0; i < 70; i++) {
       const x = rand() * N, y = rand() * N, r = 18 + rand() * 60;
       for (const [dx, dy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) {

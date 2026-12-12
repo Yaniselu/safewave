@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService, BrandComponent, ClockService, IconComponent } from '@sw/shared';
+import { AuthService, BrandComponent, ClockService, IconComponent , SecureSrcDirective } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
 interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; }
@@ -8,7 +8,7 @@ interface NavGroup { title: string | null; items: NavItem[]; }
 
 @Component({
   selector: 'sw-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandComponent, IconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, BrandComponent, IconComponent, SecureSrcDirective],
   host: { '(document:keydown)': 'onKey($event)', '(document:click)': 'onDocClick($event)' },
   template: `
     <div class="shell" [class.collapsed]="collapsed()">
@@ -57,7 +57,7 @@ interface NavGroup { title: string | null; items: NavItem[]; }
           <a class="btn round glass-btn" routerLink="/simulation" title="Simulation controls" aria-label="Simulation controls"><sw-icon name="radio" [size]="17" /></a>
           <div class="me-wrap">
             <button class="me" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-haspopup="menu">
-              @if (auth.user()?.avatarUrl; as url) { <img class="av" [src]="url" alt="" /> } @else { <span class="av">{{ initials() }}</span> }
+              @if (auth.user()?.avatarUrl; as url) { <img class="av" [swSecureSrc]="url" alt="" /> } @else { <span class="av">{{ initials() }}</span> }
               <span class="who"><b>{{ auth.user()?.displayName }}</b><small>{{ auth.user()?.email }}</small></span>
               <sw-icon name="chevron-down" [size]="16" />
             </button>
@@ -195,6 +195,7 @@ export class ShellComponent implements OnInit {
     { title: 'Response', items: [
       { path: '/team', label: 'Team', icon: 'users' },
       { path: '/lost-found', label: 'Lost & found', icon: 'package-search' },
+      { path: '/vouchers', label: 'Vouchers', icon: 'ticket' },
     ] },
     { title: 'Intelligence', items: [
       { path: '/analytics', label: 'Analytics', icon: 'bar-chart3' },
