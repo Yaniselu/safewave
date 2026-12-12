@@ -40,6 +40,11 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 - **Staff mode** (staff accounts): a *Tasks* tab with their assignments, one tap for "On my way" → "On site" → "Resolved" with a note the participant sees, duty status, and open requests for their team they can take.
 - Sign in with Apple / Continue with Google buttons (need the native shell, see [docs/APP-STORE.md](docs/APP-STORE.md)), in-app account deletion, privacy policy and terms.
 - Official alerts and personal notifications delivered live; an inbox; lost & found; event feedback.
+- **Line-up**: who is on each stage right now (with progress), what's next, the full schedule by day and stage, **delays and cancellations shown live** (pushed by the organizer), a festival-wide notice banner, starred favourites and a **local reminder 15 minutes before** each favourite set (re-planned when a set moves). Artists are fictional demo data.
+- **Squad (friends on the map)**: add friends with a code, share your location for 1 h / 3 h / until 6 am or go **ghost**. Friends appear on the map with their initials, GPS **accuracy ring** and **heading arrow**; positions older than 3 minutes fade. One tap walks you to a friend (the route follows them as they move) or drops a **meeting point** everyone sees. Positions are only sent while sharing, throttled, and only to accepted friends.
+- **Turn-by-turn GPS**: "Start" on any route gives a turn banner ("in 11 m turn left"), a camera that follows you, voice prompts, a haptic tap before each turn and arrival detection. Routes avoid **closed paths and zones** set by the organizer. Off site, a labelled **Demo walk** plays the route.
+- **Evacuation mode**: when the organizer starts an evacuation every phone switches to a full-screen red page with the route to the nearest exit around closures, plus Call 112 and Help.
+- **Feels like an app**: no pinch/double-tap zoom, native haptics, notifications and status bar in the iOS shell.
 
 **Organizer (control, Angular)**
 - Overview: KPIs, live map with incident pins, zone density list, AI briefing, live activity feed, crowd-risk forecast.
@@ -48,6 +53,9 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 - Analytics with an **organizer row**: ticket holders in the app (and ticket-code import), who participants call, help response time, requests waiting over 10 minutes, staff on duty.
 - Responsive down to phones (the sidebar becomes a bottom bar).
 - Simulation panel (managers only), clearly labelled **SIMULATED**, for crowd-surge demos.
+- **Line-up control**: live cards per stage, schedule table, one-click delay +5/+15/+30 (optionally cascading to the following sets), delay with a note, cancel/restore, add/edit/delete sets, festival notice banner (info / delay / warning) and "most saved" artists. Every change reaches phones in real time.
+- **Safety**: close a whole zone or a stretch of walkway picked with two clicks on the map (navigation routes around it immediately), list and reopen closures, start/end an **evacuation** (type EVACUATE to confirm).
+- **Admin**: accounts (search, role filter, change role, reset password with a one-time temporary password, disable/enable, create staff), **audit log** with filters and CSV export, change your own password.
 
 **AI (backend)**
 - With `ANTHROPIC_API_KEY` set it uses **Claude** (`claude-opus-5-5`, with server-side refusal fallback). Without the key it uses a transparent **rule-based engine** (English and Romanian keywords, Jaccard similarity, linear-trend forecast). The UI always shows which engine answered.
@@ -158,6 +166,15 @@ tools/                   map data builder
 docs/                    architecture, decisions, jury Q&A, pitch, screenshots
 Dockerfile, docker-compose.yml, .env.example
 ```
+
+## Hosted demo
+
+| | URL |
+|---|---|
+| SAFEWAVE Control (Vercel) | https://safewave-control.vercel.app |
+| API (Render, Docker) | https://safewave-api.onrender.com (health: `/actuator/health/readiness`) |
+
+Control is a static build on Vercel (`frontend/vercel.json`, `frontend/scripts/vercel-control.mjs`). `/api/*` is rewritten to the Render API so the refresh cookie stays first-party; the WebSocket connects straight to `wss://safewave-api.onrender.com/ws`. The API runs from the repo `Dockerfile` with Render Postgres; it accepts Render's `postgresql://` `DATABASE_URL`. `SAFEWAVE_ALLOWED_ORIGINS` must list the Vercel domain. The admin password is set with `SAFEWAVE_ADMIN_PASSWORD` on Render and should be changed from **Account → Change password** after the first login.
 
 ## Further reading
 

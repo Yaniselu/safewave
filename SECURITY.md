@@ -30,6 +30,12 @@ SAFEWAVE handles location data, health-adjacent help requests and the authority 
 
 **Validation.** Bean Validation on every DTO (lengths, enums, coordinate ranges); server-side checks repeat everything the UI validates.
 
+**Location privacy (Squad).** Positions are sent only while the user has an active sharing window (1 h, 3 h or until 6 am; ghost mode stops it at once), only to friends who accepted, throttled on the device, and are never shown to organizers. Help-request locations remain the only precise location staff can see.
+
+**Admin.** `/api/admin/**` is ADMIN-only and the Control routes are behind `adminGuard`. Password resets return a one-time temporary password shown once; every admin, line-up, safety and evacuation action is written to the audit log, which admins can filter and export as CSV. Evacuation needs typing EVACUATE to confirm.
+
+**Hosted deployment.** Control on Vercel sends the same CSP and security headers (`frontend/vercel.json`), with `connect-src` limited to itself and the API host. The API on Render lists the Vercel origin in `SAFEWAVE_ALLOWED_ORIGINS` (CORS and WebSocket origin check). Secrets (`SAFEWAVE_JWT_SECRET`, `SAFEWAVE_ADMIN_PASSWORD`, `DATABASE_URL`, AI keys) live only in the Render environment, never in frontend code or the repo.
+
 **Auditing.** Security-relevant actions (login failures, lockouts, token reuse, role and team changes, assignments, alert publishing, status changes) go to `audit_events`.
 
 **Supply chain.** Lockfiles committed; CI runs `npm ci`; fonts and the MapLibre worker are self-hosted (no third-party script or CDN origins in the CSP).

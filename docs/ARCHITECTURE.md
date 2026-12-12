@@ -41,6 +41,10 @@ A single deployable: the Spring jar serves both SPAs, the REST API and the WebSo
 | `dashboard` | Overview KPIs and analytics aggregates |
 | `files` | Image upload (magic-byte check, re-encode, EXIF stripped), stored in PostgreSQL |
 | `lostfound`, `feedback` | Lost & found with AI-assisted matching; post-event feedback |
+| `lineup` | Stages and sets, delays (optionally cascading), cancel/restore, festival notice, favourites; pushes `lineup.updated`, `lineup.removed`, `festival.notice` |
+| `squad` | Friend codes, requests, location sharing windows (ghost mode), throttled positions fanned out only to accepted friends, meeting points |
+| `safety` | Zone and walkway closures (path up to 60 points), evacuation start/end; pushes `closure.*` and `evacuation` to every phone |
+| `admin` | Account list/search, role change, password reset (one-time temporary password), disable/enable, create staff, audit log query |
 | `demo` | Seeder, one-tap accounts, reset and surge endpoints (disabled with `SAFEWAVE_DEMO=false`) |
 | `common` | Errors (RFC 9457 problem+json), audit log, priority, geo helpers |
 
@@ -59,9 +63,9 @@ STOMP over WebSocket at `/ws`. The JWT goes in the CONNECT frame, never in the U
 
 | Destination | Who may subscribe | Events |
 |---|---|---|
-| `/topic/festival.{id}.public` | any authenticated user | `alert.published`, `alert.expired`, `crowd.updated` |
+| `/topic/festival.{id}.public` | any authenticated user | `alert.published`, `alert.expired`, `crowd.updated`, `lineup.updated`, `lineup.removed`, `festival.notice`, `closure.created`, `closure.ended`, `evacuation` |
 | `/topic/festival.{id}.ops` | organizers of festival `{id}` | `report.*`, `insight.*`, `help.*`, `team.updated`, `member.updated`, `intervention.updated`, `lostfound.*`, `alert.*`, `demo.reset` |
-| `/user/queue/notifications` | that user only | `notification` |
+| `/user/queue/notifications` | that user only | `notification`, `squad.location`, `squad.changed` |
 
 Envelope: `{ "type": "report.created", "data": { … }, "at": "2026-12-12T10:15:00Z" }`. Clients use events to update signals in place; they reconnect automatically (refreshing the access token first) and re-subscribe; the UI shows a Live/Offline indicator.
 
@@ -106,4 +110,4 @@ Zoneless change detection, signals everywhere, standalone components, strict tem
 
 ## Deployment
 
-`Dockerfile` (multi-stage: Node build → Maven build → JRE 21 Alpine, non-root user, readiness healthcheck). It needs PostgreSQL plus `SAFEWAVE_JWT_SECRET`. The `prod` profile refuses to start without the secret. It runs as a single container on any PaaS (Render, Fly, Railway) or Kubernetes. It scales vertically first. For horizontal scaling, swap the simple in-memory STOMP broker for a broker relay (RabbitMQ) and move the rate limiter to Redis. Both are configuration changes, not rewrites.
+`Dockerfile` (multi-stage: Node build → Maven build → JRE 21 Alpine, non-root user, readiness healthcheck). It needs PostgreSQL plus `SAFEWAVE_JWT_SECRET`. The `prod` profile refuses to start without the secret. It runs as a single container on any PaaS (Render, Fly, Railway) or Kubernetes. The hosted demo runs it on **Render** (Docker web service + Render Postgres; `DATABASE_URL` in `postgresql://` form is converted at startup) with **SAFEWAVE Control on Vercel** as a static build: `/api/*` is rewritten to Render (same origin for the refresh cookie) and the WebSocket URL is injected into `<meta name="sw-realtime-url">` at build time. It scales vertically first. For horizontal scaling, swap the simple in-memory STOMP broker for a broker relay (RabbitMQ) and move the rate limiter to Redis. Both are configuration changes, not rewrites.

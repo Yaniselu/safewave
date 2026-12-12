@@ -74,8 +74,17 @@ Harta e 1:1 pe parcul real din Costinești (OpenStreetMap): planul public Nibiru
 **De ce nu folosiți direct imaginea hărții Nibiru?**
 E o lucrare protejată, cu logo-uri și sponsori. O folosim doar ca referință de poziții. Desenul e al nostru, pe geometrie reală OSM, cu nume generice.
 
+**Cum funcționează prietenii pe hartă? Nu e o problemă de intimitate?**
+Îți adaugi prietenii cu un cod. Locația se trimite doar cât timp ai pornit partajarea (1 h, 3 h sau până la 6 dimineața), doar prietenilor acceptați, și o poți opri oricând cu „ghost mode”. Pe hartă se vede cercul de precizie GPS și direcția în care merge fiecare. Organizatorii nu văd aceste poziții.
+
+**Ce se întâmplă la o urgență pe tot festivalul?**
+Din Control, un admin închide o zonă sau o alee (navigarea o ocolește imediat) sau pornește evacuarea (confirmare prin tastarea EVACUATE). Toate telefoanele trec pe un ecran roșu cu drumul spre cea mai apropiată ieșire, care evită zonele închise, plus butoane pentru 112 și Help.
+
+**Cum aflu de întârzieri la artiști?**
+Organizatorul apasă +5/+15/+30 sau scrie o întârziere cu notă. Line-up-ul din aplicație se actualizează live, iar reminderul pentru artiștii salvați (cu 15 minute înainte) se reprogramează automat.
+
 **Ce vă diferențiază?**
 Bucla e închisă: participantul raportează, AI-ul corelează, omul decide, iar participantul vede că s-a rezolvat, totul live, pe aceeași platformă. Plus o hartă de densitate în timp real și un AI transparent care nu acționează singur.
 
 **Ce urmează?**
-Integrare cu senzori reali, aplicații native prin Capacitor, notificări push, multi-limbă (RO/EN deja în motorul de reguli) și un pilot cu un festival din România în sezonul 2027.
+Integrare cu senzori reali, notificări push de pe server (APNs/FCM), multi-limbă (RO/EN deja în motorul de reguli) și un pilot cu un festival din România în sezonul 2027.
