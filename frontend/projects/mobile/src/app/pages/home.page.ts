@@ -4,12 +4,13 @@ import { IonContent, IonRefresher, IonRefresherContent } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import {
   ApiService, AuthService, IconComponent, LEVEL_LABEL, MyHelpRequest, MyReport,
-  NumberTickerComponent, STATUS_LABEL, HELP_STATUS_LABEL, TimeAgoPipe, compact, densityColor } from '@sw/shared';
+  NumberTickerComponent, STATUS_LABEL, HELP_STATUS_LABEL, TimeAgoPipe, compact, densityColor , SecureSrcDirective } from '@sw/shared';
 import { FestivalStore } from '../core/festival.store';
+import { RewardsStore } from '../rewards/rewards.store';
 
 @Component({
   selector: 'sw-home',
-  imports: [IonContent, IonRefresher, IonRefresherContent, RouterLink, IconComponent, NumberTickerComponent, TimeAgoPipe],
+  imports: [IonContent, IonRefresher, IonRefresherContent, RouterLink, IconComponent, SecureSrcDirective, NumberTickerComponent, TimeAgoPipe],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,6 +18,8 @@ import { FestivalStore } from '../core/festival.store';
 export class HomePage implements OnInit {
   readonly store = inject(FestivalStore);
   readonly auth = inject(AuthService);
+  readonly rewards = inject(RewardsStore);
+  readonly checkInPts = computed(() => this.rewards.state()?.missions.find((m) => m.id === 'CHECK_IN')?.points ?? 10);
   private readonly api = inject(ApiService);
   readonly reports = signal<MyReport[]>([]);
   readonly help = signal<MyHelpRequest[]>([]);
@@ -77,6 +80,7 @@ export class HomePage implements OnInit {
   ngOnInit() {
     this.loadMine();
     this.store.ensureLoaded();
+    this.rewards.load(true);
   }
 
   async loadMine() {
@@ -88,7 +92,7 @@ export class HomePage implements OnInit {
   }
 
   async refresh(ev: CustomEvent) {
-    await Promise.all([this.store.ensureLoaded(true), this.loadMine()]);
+    await Promise.all([this.store.ensureLoaded(true), this.loadMine(), this.rewards.load(true)]);
     (ev.target as HTMLIonRefresherElement).complete();
   }
 

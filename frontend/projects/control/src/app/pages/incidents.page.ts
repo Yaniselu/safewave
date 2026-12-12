@@ -5,14 +5,14 @@ import { firstValueFrom } from 'rxjs';
 import {
   ApiService, AuthService, CATEGORY_LABEL, IconComponent, OpsReport, OpsReportDetail, Priority, ReportCategory, ReportStatus,
   STATUS_LABEL, TeamView, TimeAgoPipe, ToastService, errorMessage,
-} from '@sw/shared';
+  SecureSrcDirective } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
 const PRIORITIES: Priority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
 @Component({
   selector: 'sw-incidents',
-  imports: [FormsModule, RouterLink, IconComponent, TimeAgoPipe],
+  imports: [FormsModule, RouterLink, IconComponent, SecureSrcDirective, TimeAgoPipe],
   templateUrl: './incidents.page.html',
   styleUrl: './incidents.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -30,7 +30,7 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 ## Features
 
 **Participant (mobile, Angular + Ionic)**
-- Realistic **3D festival map in three.js**: coloured town (OpenStreetMap buildings, roads, trees, sea), animated stages with LED walls and light beams, a moving crowd and a live heatmap green → yellow → red. Respects reduced motion and pauses when hidden.
+- **1:1 festival map in MapLibre GL**: the real Costinești streets, buildings (3D extrusions), beach and sea from bundled OpenStreetMap data, so it works fully offline with no tile server. Zones are coloured live green → yellow → red with a density heatmap, stages are lit in 3D, and routes are drawn with an animated line. Pinch, rotate and tilt like any map app; respects reduced motion.
 - **Walking navigation on a 1:1 map**: "Where to?" search or one tap on Food / Toilets / Water / Medical. The app finds the shortest route on the festival's real walkway network (Dijkstra on the device) and goes around packed zones when the detour is short, showing minutes, metres and what it avoided. The layout is georeferenced to the real Costinești park (OpenStreetMap) following the public Nibiru / Beach, Please! site plans.
 - **Velo AI**, the festival assistant: ask in Romanian or English ("vreau la food court", "where is it less crowded?"). It answers from live festival data (zones, places, crowd estimates, alerts) and offers one-tap actions: draw the route, open Help, Report or Lost & found. It runs on **Google Gemini** on the server when `GEMINI_API_KEY` is set, otherwise on transparent rule-based answers. Possible emergencies always get **"Call 112 now"** first, whatever the model says.
 - Report an issue: category, zone (pin on the map or GPS), description, photo. The photo is re-encoded on the server and its EXIF/GPS data is stripped.
@@ -40,6 +40,13 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 - **Staff mode** (staff accounts): a *Tasks* tab with their assignments, one tap for "On my way" → "On site" → "Resolved" with a note the participant sees, duty status, and open requests for their team they can take.
 - Sign in with Apple / Continue with Google buttons (need the native shell, see [docs/APP-STORE.md](docs/APP-STORE.md)), in-app account deletion, privacy policy and terms.
 - Official alerts and personal notifications delivered live; an inbox; lost & found; event feedback.
+
+**Daily rewards (mobile)**
+- **Check-in streak**: one tap a day, 10 points on day one up to 40 from day seven. Miss a day and the streak starts over.
+- **Daily festival wheel** (sunset-stage design with LED bulbs) with 12 slices: 20 / 30 / 50 / 100 points, an extra spin, real vouchers (free water 4%, free coffee 2.5%, 15% off merch 1%) and a **VIP Lounge jackpot (0.5%)**, plus three "no win" slices. The draw happens on the server (`SecureRandom`, weights out of 1000, 38% of spins win nothing); the app only animates it and shows the exact odds.
+- **Daily missions** (check in, spin, check the crowd map, plan a route, ask Velo AI) with a bonus for finishing all of them; **14 badges** for streaks, luck, navigation and the shop.
+- **Wallet limit of 2,000 points**: anything earned above it is lost, so points get spent. **Shop** with concrete rewards, each saying where to use it: *Food & drink* (free water 150, coffee 250, lemonade 300, 15 lei off food 450), *Comfort* (phone charging 300, locker for the night 500, fast-lane entry 900), *Experiences* (photo booth 350, 15% off merch 600, VIP Lounge pass 1,800), an extra spin and profile-photo frames. The wallet shows the next reward you're saving for. Vouchers get a single-use 8-character code that staff check in Control → *Vouchers*.
+- Reports and help requests are deliberately **never rewarded**, so points can't encourage false reports.
 
 **Organizer (control, Angular)**
 - Overview: KPIs, live map with incident pins, zone density list, AI briefing, live activity feed, crowd-risk forecast.
@@ -150,7 +157,7 @@ backend/                 Spring Boot 4 (Java 21) modular monolith
     team, lostfound, feedback, notification, dashboard, files, demo, festival, user
   src/main/resources/db/migration   Flyway schema
 frontend/                Angular 22 workspace
-  projects/shared        design system, API client, auth, realtime, 3D map (three.js)
+  projects/shared        design system, API client, auth, realtime, map (MapLibre GL)
   projects/mobile        SAFEWAVE Mobile (Ionic)
   projects/control       SAFEWAVE Control
 e2e/                     Playwright demo flow + API/authz checks
@@ -163,7 +170,7 @@ Dockerfile, docker-compose.yml, .env.example
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components, data model, real-time events, AI pipeline
 - [SECURITY.md](SECURITY.md): threat model and controls
-- [docs/DECISIONS.md](docs/DECISIONS.md): why REST, PostgreSQL, STOMP, a monolith, Angular/Ionic, three.js
+- [docs/DECISIONS.md](docs/DECISIONS.md): why REST, PostgreSQL, STOMP, a monolith, Angular/Ionic, MapLibre GL
 - [docs/APP-STORE.md](docs/APP-STORE.md): what is ready for the App Store and what is left (native shell, real Apple/Google sign-in)
 - [docs/JURY-QA.ro.md](docs/JURY-QA.ro.md): likely jury questions with answers (Romanian)
 - [docs/PITCH.md](docs/PITCH.md): pitch script and live demo run sheet
@@ -171,6 +178,6 @@ Dockerfile, docker-compose.yml, .env.example
 ## Main dependencies
 
 Backend: Spring Boot 4.2 (Web, Security, OAuth2 Resource Server for JWT, Data JPA, WebSocket, Validation, Actuator), Flyway, PostgreSQL driver, Lombok, `anthropic-java`.
-Frontend: Angular 22 (zoneless, signals), Ionic 9, three.js, `@stomp/stompjs`, Lucide icons, Fontsource fonts (self-hosted, so no third-party font CDN).
+Frontend: Angular 22 (zoneless, signals), Ionic 9, MapLibre GL, `@stomp/stompjs`, Lucide icons, Fontsource fonts (self-hosted, so no third-party font CDN).
 
 *Festival data (Costinești Summer Fest 2026), crowd densities and seeded incidents are simulated for the demo and labelled as such in the UI.*

@@ -34,10 +34,10 @@ Short records of what we chose, why, and what we gave up.
 **Why:** one framework and one shared library (`projects/shared`: design system, API client, auth, realtime, map) for both apps, so changes land once. Angular's strict templates and DI suit a security-sensitive app: built-in XSS sanitization, and `HttpClient` interceptors for token handling. Ionic gives native-feeling mobile UI (tabs, sheets, gestures) and can be wrapped with Capacitor into App Store / Play builds without a rewrite.
 **Not chosen:** React Native or Flutter (two codebases or a second language for the dashboard).
 
-## 7. three.js for the map
+## 7. MapLibre GL with a bundled OpenStreetMap basemap
 
-**Why:** a festival is a small, known area, so we render it as a real 3D scene instead of map tiles: OpenStreetMap buildings, roads, trees and sea from our own basemap file, plus stages, crowd and heatmap. It looks like the place, it is colourful, it animates (LED walls, light beams, a moving crowd) and it needs no tile server, no API key in the browser (a spec rule) and no third-party origin, so the CSP stays `'self'`. three.js is open source and loaded only by pages that show a map.
-**Not chosen:** Google Maps or Mapbox (keys in the frontend, usage billing, third-party origins in the CSP); MapLibre GL (the first version: flat and grey for a small site, and a worker to self-host); Leaflet (no WebGL).
+**Why:** people must recognise the place at a glance, so the map is 1:1 with reality: real streets, buildings, beach and sea. MapLibre GL renders our own GeoJSON basemap (exported from OpenStreetMap, shipped with the app), so there is no tile server, no API key in the browser (a spec rule), no third-party origin (the CSP stays `'self'`, plus `blob:` for MapLibre's worker) and it works offline on a crowded festival network. Zones, heatmap, 3D buildings, stages and routes are MapLibre layers driven by feature state. MapLibre is open source and loaded only by pages that show a map.
+**Not chosen:** Google Maps or Mapbox (keys in the frontend, usage billing, third-party origins in the CSP); remote vector tiles (a network dependency on site); a hand-built three.js scene (the previous version: pretty, but not 1:1 with the real streets, and people could not orient themselves); Leaflet (no WebGL, no 3D).
 
 ## 8. JWT access token + rotating refresh cookie
 
