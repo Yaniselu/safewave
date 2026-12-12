@@ -6,16 +6,18 @@ SAFEWAVE gives a festival two connected tools:
 
 | | Who | What |
 |---|---|---|
-| **SAFEWAVE Mobile** (`/`) | Participants | **Walking navigation** around crowds, **Velo AI** chat, live crowd heatmap, reports with photos, help requests with GPS, official alerts, lost & found |
-| **SAFEWAVE Control** (`/control/`) | Staff, managers, admins | Live operations dashboard: incidents, help queue, AI insights, alerts, team dispatch, analytics, AI assistant |
+| **SAFEWAVE Mobile** (`/`) | Participants | **Turn-by-turn walking navigation** around crowds and closures, **friends on the map**, **live line-up with delays** and reminders, **Velo AI** chat, live crowd heatmap, help requests with GPS, reports, alerts, evacuation mode |
+| **SAFEWAVE Control** (`/control/`) | Staff, managers, admins | Live operations dashboard: incidents with AI triage, help queue, alerts, team dispatch, **line-up control**, **closures and evacuation**, **accounts and audit log**, analytics, AI assistant |
 
 They share one Spring Boot backend, one PostgreSQL database and one real-time channel (WebSocket/STOMP). Something reported on a phone shows up in the control room in about a second, and the organizer's answer goes back to that phone the same way.
 
-![Control overview](docs/screenshots/control-overview.png)
-
 <p align="center">
-  <img src="docs/screenshots/mobile-trio.png" alt="Mobile app" width="720">
+  <img src="docs/screenshots/mobile-showcase.png" alt="SAFEWAVE Mobile: home, turn-by-turn navigation, friends on the live crowd map, line-up with delays" width="860">
 </p>
+<p align="center"><sub>SAFEWAVE Mobile: home · turn-by-turn walk to the toilets · friends on the live crowd map · line-up with live delays</sub></p>
+
+![SAFEWAVE Control overview](docs/screenshots/control-overview.png)
+<p align="center"><sub>SAFEWAVE Control: live operations overview</sub></p>
 
 ## The demo in 60 seconds
 
@@ -61,6 +63,21 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 - With `ANTHROPIC_API_KEY` set it uses **Claude** (`claude-opus-5-5`, with server-side refusal fallback). Without the key it uses a transparent **rule-based engine** (English and Romanian keywords, Jaccard similarity, linear-trend forecast). The UI always shows which engine answered.
 - Classification, duplicate/similar detection, priority suggestion, attention insights, zone summaries, alert drafts, briefing, crowd-risk forecast, assistant.
 - Effective priority = `max(human, AI)`. Participant text is wrapped as untrusted data in the prompts (prompt-injection hardening).
+
+## Screenshots
+
+All screenshots are taken from the running app (demo data, simulated crowd sensors).
+
+<p align="center">
+  <img src="docs/screenshots/mobile-more.png" alt="Route to the toilets, friends and location sharing, Velo AI" width="650">
+</p>
+<p align="center"><sub>Route around the crowds · friends, ghost mode and meeting points · Velo AI assistant</sub></p>
+
+| Line-up control | Closures & evacuation |
+|---|---|
+| ![Line-up control](docs/screenshots/control-lineup.png) | ![Safety](docs/screenshots/control-safety.png) |
+| **Incidents with AI triage** | **Analytics** |
+| ![Incidents](docs/screenshots/control-incidents.png) | ![Analytics](docs/screenshots/control-analytics.png) |
 
 ## Run it locally
 
