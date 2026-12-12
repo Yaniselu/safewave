@@ -52,16 +52,16 @@ const STATUS: Record<LostFoundItem['status'], string> = { OPEN: 'Searching', MAT
     </ion-content>
   `,
   styles: [`
-    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--sw-bg-2); border: 1px solid var(--sw-line); margin-bottom: 14px; }
-    .seg button { padding: 10px; border-radius: 10px; border: 0; background: none; color: var(--sw-text-2); font: 600 13.5px var(--sw-font); cursor: pointer; }
-    .seg button.on { background: var(--sw-surface-3); color: var(--sw-text); }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--sw-surface); border: 1px solid var(--sw-line); margin-bottom: 14px; }
+    .seg button { padding: 10px; border-radius: 999px; border: 0; background: none; color: var(--sw-text-2); font: 600 13.5px var(--sw-font); cursor: pointer; }
+    .seg button.on { background: var(--sw-pill); color: var(--sw-pill-ink); }
     .form { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-    .photo { display: flex; align-items: center; justify-content: center; gap: 8px; height: 96px; border: 1.5px dashed var(--sw-line-strong); border-radius: 14px; color: var(--sw-text-2); cursor: pointer; overflow: hidden; }
+    .photo { display: flex; align-items: center; justify-content: center; gap: 8px; height: 96px; border: 1.5px dashed var(--sw-line-strong); border-radius: 18px; color: var(--sw-text-2); cursor: pointer; overflow: hidden; }
     .photo img { width: 100%; height: 100%; object-fit: cover; }
     .hint { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--sw-text-2); }
     .err { color: #ff8ca1; font-size: 13px; }
     .item { display: flex; align-items: center; gap: 12px; padding: 10px; margin-bottom: 8px; }
-    .item img, .ph { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; flex: none; }
+    .item img, .ph { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
     .ph { display: grid; place-items: center; background: var(--sw-bg-2); color: var(--sw-text-3); }
     .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; } .grow small { font-size: 12px; } .small { font-size: 13px; }
   `],

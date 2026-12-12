@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SW_CLIENT } from './client';
-import { AuthResponse, DemoAccount, Role, UserView } from './models';
+import { AuthResponse, DemoAccount, Role, SocialProviders, UserView } from './models';
 
 /**
  * Session handling. The access token lives only in memory (never localStorage), the refresh
@@ -62,6 +62,30 @@ export class AuthService {
   async demoLogin(account: string): Promise<UserView> {
     const res = await firstValueFrom(this.http.post<AuthResponse>('/api/auth/demo-login', { account }, { headers: this.headers(), withCredentials: true }));
     return this.accept(res);
+  }
+
+  /** Which social sign-in providers the server accepts (both off until configured). */
+  providers(): Promise<SocialProviders> {
+    return firstValueFrom(this.http.get<SocialProviders>('/api/auth/providers', { headers: this.headers() })).catch(() => ({ google: false, apple: false }));
+  }
+
+  /**
+   * Sign in with Apple / Google. The native shell (Capacitor) provides the ID token through
+   * window.SafeWaveNative.signIn(provider); the server verifies it with Apple / Google.
+   */
+  async socialLogin(provider: 'google' | 'apple'): Promise<UserView> {
+    const label = provider === 'apple' ? 'Apple' : 'Google';
+    const bridge = (window as unknown as { SafeWaveNative?: { signIn?: (p: string) => Promise<{ idToken: string; displayName?: string }> } }).SafeWaveNative;
+    if (!bridge?.signIn) throw new Error(`Sign in with ${label} isn't available in this version yet. Use your email for now.`);
+    const { idToken, displayName } = await bridge.signIn(provider);
+    const res = await firstValueFrom(this.http.post<AuthResponse>(`/api/auth/oauth/${provider}`, { idToken, displayName }, { headers: this.headers(), withCredentials: true }));
+    return this.accept(res);
+  }
+
+  /** Permanently deletes the signed-in account and its data, then signs out locally. */
+  async deleteAccount(): Promise<void> {
+    await firstValueFrom(this.http.delete('/api/me', { withCredentials: true }));
+    this.clear();
   }
 
   /** Restores the session from the refresh cookie. Single-flight: concurrent callers share one request. */

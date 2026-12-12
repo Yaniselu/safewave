@@ -1,59 +1,97 @@
 <ion-content>
   <div class="page-head">
-    <a class="back" routerLink="/home" aria-label="Back"><sw-icon name="arrow-left" /></a>
-    <div><p class="eyebrow">On-site assistance</p><h1>Request help</h1></div>
+    @if (step() === 2) {
+      <button type="button" class="back" (click)="back()" aria-label="Choose another team"><sw-icon name="arrow-left" /></button>
+    } @else {
+      <a class="back" routerLink="/home" aria-label="Back"><sw-icon name="arrow-left" /></a>
+    }
+    <div><p class="eyebrow">On-site assistance · step {{ step() }} of 3</p><h1>{{ step() === 1 ? 'Who do you need?' : step() === 2 ? 'Tell them what’s happening' : 'Help is coming' }}</h1></div>
   </div>
+  <div class="steps" aria-hidden="true"><i [class.on]="step() >= 1"></i><i [class.on]="step() >= 2"></i><i [class.on]="step() >= 3"></i></div>
+
   <div class="body">
     <a class="sos" href="tel:112">
-      <span class="ic"><sw-icon name="phone" [size]="22" /></span>
+      <span class="ic"><sw-icon name="phone-call" [size]="22" /></span>
       <div><b>Life in danger? Call 112</b><small>SAFEWAVE alerts festival staff. It does not replace emergency services.</small></div>
+      <sw-icon class="go" name="chevron-right" />
     </a>
 
     @if (sent(); as s) {
-      <div class="done panel">
-        <div class="pulse"><sw-icon name="hand-heart" [size]="30" /></div>
-        <h2>Help request received</h2>
-        <p class="muted">The festival team sees it now. You'll get a notification when someone is assigned.</p>
-        <div class="status">
-          <span class="st on">Received</span><i></i><span class="st">Assigned</span><i></i><span class="st">Resolved</span>
-        </div>
+      <div class="done panel rise">
+        <div class="pulse" [class]="'pulse ' + (team()?.tone ?? 'red')"><sw-icon [name]="team()?.icon ?? 'hand-heart'" [size]="30" /></div>
+        <h2>{{ team()?.label }} notified</h2>
+        <p class="muted">The {{ (s.requestedTeam ? teamLabel[s.requestedTeam] : 'festival team').toLowerCase() }} and the control room see your request now. You'll get a notification when someone is on the way.</p>
+        <ol class="status">
+          <li class="on"><span><sw-icon name="check" [size]="14" /></span>Received</li>
+          <li><span></span>On the way</li>
+          <li><span></span>Resolved</li>
+        </ol>
         @if (s.locationShared) {
           <p class="faint small">Your location was shared with staff for this request only and is deleted after it is resolved.
             @if (simulated()) { <span class="sim-badge">Demo location</span> }</p>
         }
-        <p class="small">While you wait: stay where you are if it is safe, and keep your phone with you.</p>
-        <a class="btn block" routerLink="/inbox">See updates</a>
+        <div class="tips">
+          <p><sw-icon name="map-pin" [size]="15" /> Stay where you are if it is safe.</p>
+          <p><sw-icon name="phone" [size]="15" /> Keep your phone with you and the sound on.</p>
+        </div>
+        <a class="btn primary block" routerLink="/inbox">See live updates</a>
+        <a class="btn block" routerLink="/home">Back to home</a>
       </div>
-    } @else {
-      <h2 class="h">What do you need?</h2>
-      <div class="kinds">
-        @for (k of kinds; track k.key) {
-          <button class="k" [class.on]="kind() === k.key" (click)="kind.set(k.key)"><sw-icon [name]="k.icon" /> {{ k.label }}</button>
+    } @else if (team(); as t) {
+      <div class="chosen rise">
+        <span class="ico" [class]="'ico ' + t.tone"><sw-icon [name]="t.icon" [size]="20" /></span>
+        <div><b>{{ t.label }}</b><small>{{ t.hint }}</small></div>
+        <button type="button" class="change" (click)="back()">Change</button>
+      </div>
+
+      <h2 class="h rise" style="--d: 1">What’s happening?</h2>
+      <div class="kinds rise" style="--d: 2" role="radiogroup" aria-label="What is happening">
+        @for (k of t.kinds; track k) {
+          <button type="button" class="k" role="radio" [attr.aria-checked]="kind() === k" [class.on]="kind() === k" (click)="kind.set(k)">
+            <sw-icon [name]="kindMeta[k].icon" /> {{ kindMeta[k].label }}
+          </button>
         }
       </div>
 
-      <div class="field">
+      <div class="field rise" style="--d: 3">
+        <label for="d">Short description {{ needsText() ? '' : '(optional)' }}</label>
+        <textarea id="d" maxlength="500" rows="3" [ngModel]="description()" (ngModelChange)="description.set($event)"
+                  placeholder="e.g. My friend fainted next to the water point. I'm wearing a red t-shirt."></textarea>
+        <div class="quick">
+          @for (q of t.quick; track q) { <button type="button" (click)="addPhrase(q)">+ {{ q }}</button> }
+        </div>
+        <small class="count">{{ description().length }}/500</small>
+      </div>
+
+      <div class="field rise" style="--d: 4">
         <label for="where">Where are you?</label>
         <select id="where" [ngModel]="zoneId()" (ngModelChange)="zoneId.set($event)">
-          <option [ngValue]="null">I'm not sure</option>
+          <option [ngValue]="null">I'm not sure, use my location</option>
           @for (z of store.zones(); track z.id) { <option [ngValue]="z.id">{{ z.name }}</option> }
         </select>
       </div>
 
-      <div class="field">
-        <label for="d">Anything staff should know?</label>
-        <textarea id="d" maxlength="500" [ngModel]="description()" (ngModelChange)="description.set($event)" placeholder="e.g. I'm next to the water point, wearing a red t-shirt"></textarea>
-      </div>
-
-      <label class="consent">
+      <label class="consent rise" style="--d: 5">
         <input type="checkbox" [ngModel]="share()" (ngModelChange)="share.set($event)" />
         <div><b>Share my precise location</b><small>Only with the staff handling this request. Deleted 24h after it is resolved.</small></div>
       </label>
 
       @if (error()) { <p class="err" role="alert"><sw-icon name="circle-alert" [size]="16" /> {{ error() }}</p> }
-      <button class="btn lg block send" (click)="send()" [disabled]="!canSend() || busy()">
-        <sw-icon [name]="busy() ? 'loader' : 'hand-heart'" /> {{ busy() ? 'Sending…' : 'Send help request' }}
+      <button class="btn lg block send" [class]="'btn lg block send ' + t.tone" (click)="send()" [disabled]="!canSend() || busy()">
+        <sw-icon [name]="busy() ? 'loader' : 'send'" [class.spin]="busy()" /> {{ busy() ? 'Sending…' : 'Call ' + t.label.toLowerCase() }}
       </button>
+    } @else {
+      <div class="teams">
+        @for (t of teams; track t.key; let i = $index) {
+          <button type="button" class="team rise" [class]="'team rise ' + t.tone" [style.--d]="i" (click)="pickTeam(t)">
+            <span class="ico"><sw-icon [name]="t.icon" [size]="24" /></span>
+            <b>{{ t.label }}</b>
+            <small>{{ t.hint }}</small>
+            <sw-icon class="arrow" name="arrow-up-right" [size]="18" />
+          </button>
+        }
+      </div>
+      <p class="note faint">Not sure? Pick the closest one. The control room sees every request and redirects it if needed.</p>
     }
   </div>
 </ion-content>

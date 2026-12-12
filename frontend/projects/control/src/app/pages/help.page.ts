@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, HELP_STATUS_LABEL, IconComponent, OpsHelpRequest, TeamView, TimeAgoPipe, ToastService, errorMessage } from '@sw/shared';
+import { ApiService, HELP_STATUS_LABEL, IconComponent, OpsHelpRequest, TeamView, TimeAgoPipe, ToastService, errorMessage, REQUESTED_TEAM_LABEL, RequestedTeam } from '@sw/shared';
 import { FestivalMapComponent, MapPin } from '@sw/shared/map';
 import { OpsStore } from '../core/ops.store';
 
@@ -32,6 +32,8 @@ import { OpsStore } from '../core/ops.store';
                   <span [class]="'prio ' + h.priority">{{ h.priority }}</span>
                   <b>{{ h.kindLabel }}</b>
                   <span class="chip sm" [class.yellow]="h.status === 'RECEIVED'" [class.cyan]="h.status === 'ASSIGNED'" [class.green]="h.status === 'RESOLVED'">{{ label[h.status] }}</span>
+                  @if (h.requestedTeam) { <span class="chip sm want" [class]="'chip sm want ' + h.requestedTeam.toLowerCase()"><sw-icon [name]="teamIcon[h.requestedTeam]" [size]="11" /> {{ teamLabel[h.requestedTeam] }}</span> }
+                  @if (h.requesterVerified) { <span class="chip sm green" title="Ticket verified in the app"><sw-icon name="badge-check" [size]="11" /> ticket</span> }
                   @if (h.demoData) { <span class="chip sm">demo</span> }
                   <time class="faint">{{ h.createdAt | ago }}</time>
                 </header>
@@ -80,14 +82,18 @@ import { OpsStore } from '../core/ops.store';
     </div>
   `,
   styles: [`
+    .chip.want.medical { color: #ffb3c1; background: rgba(255, 92, 120, .14); } .chip.want.security { color: #b9d0ff; background: rgba(110, 160, 255, .14); }
+    .chip.want.operations { color: #ffd59a; background: rgba(255, 185, 70, .14); } .chip.want.info { color: #eaff8a; background: rgba(214, 243, 60, .12); }
     .page.wide { max-width: none; }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 16px; align-items: start; }
     .cards { display: flex; flex-direction: column; gap: 10px; }
     .req { padding: 14px 16px; cursor: pointer; transition: border-color .15s; }
     .req:hover { border-color: var(--sw-line-strong); }
     .req.crit { border-left: 3px solid var(--sw-red); }
-    .req.sel { border-color: rgba(46,230,255,.45); }
-    header { display: flex; align-items: center; gap: 10px; } header b { font-size: 15px; } header time { margin-left: auto; font-size: 12px; }
+    .req.sel { border-color: rgba(214, 243, 60, .45); }
+    header { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; } header b { font-size: 15px; } header time { margin-left: auto; font-size: 12px; }
+    .who { flex-wrap: wrap; }
+    @media (max-width: 640px) { .acts .row { flex-wrap: wrap; } .acts .row .grow { flex-basis: 100%; } .mapbox { height: 320px; } }
     .chip.sm { font-size: 11px; padding: 1px 7px; height: auto; display: inline-flex; gap: 4px; align-items: center; }
     .who, .as { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sw-text-2); margin-top: 8px; flex-wrap: wrap; }
     .as.green { color: #7ff0c2; }
@@ -114,6 +120,8 @@ export class HelpRequestsPage {
   readonly filter = signal<'ACTIVE' | 'RESOLVED'>('ACTIVE');
   readonly selectedId = signal<string | null>(null);
   readonly team = signal('');
+  readonly teamLabel = REQUESTED_TEAM_LABEL;
+  readonly teamIcon: Record<RequestedTeam, string> = { MEDICAL: 'stethoscope', SECURITY: 'shield-check', OPERATIONS: 'hard-hat', INFO: 'info' };
   readonly member = signal('');
   readonly message = signal('');
   readonly note = signal('');
@@ -145,7 +153,9 @@ export class HelpRequestsPage {
 
   select(h: OpsHelpRequest) {
     if (this.selectedId() === h.id) return;
-    this.selectedId.set(h.id); this.team.set(h.assignedTeamId ?? ''); this.member.set(''); this.message.set(''); this.note.set('');
+    // Pre-select the team the participant asked for, so dispatching is one click.
+    const wanted = h.requestedTeam ? this.teams().find((t) => t.kind === h.requestedTeam)?.id : undefined;
+    this.selectedId.set(h.id); this.team.set(h.assignedTeamId ?? wanted ?? ''); this.member.set(''); this.message.set(''); this.note.set('');
   }
   pick(p: MapPin) { const h = this.list().find((x) => x.id === p.id); if (h) { this.filter.set('ACTIVE'); this.select(h); } }
 

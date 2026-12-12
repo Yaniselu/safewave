@@ -1,5 +1,5 @@
 /**
- * Categorical slots stepped for the dark surface (#0c1322). Validated with the dataviz palette checker:
+ * Categorical slots stepped for a dark surface. Validated with the dataviz palette checker:
  * lightness band, chroma floor, adjacent CVD ΔE ≥ 10.1, normal-vision ΔE ≥ 21.1, contrast ≥ 3:1.
  * Hues are assigned in this fixed order and follow the entity, never its rank.
  */
@@ -12,7 +12,7 @@ export const CATEGORY_SHORT: Record<string, string> = {
 export const CATEGORY_COLOR: Record<string, string> = Object.fromEntries(CATEGORY_ORDER.map((c, i) => [c, SERIES[i]]));
 
 /** Muted ink for de-emphasised series (context lines). */
-export const CONTEXT = 'rgba(148, 170, 210, 0.28)';
+export const CONTEXT = 'rgba(243, 244, 239, 0.22)';
 
 export function niceMax(v: number): number {
   if (v <= 0) return 1;
@@ -25,4 +25,44 @@ export function ticks(max: number, count = 4): number[] {
 }
 export function hhmm(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** The single "main series" colour (matches --sw-lime). */
+export const LIME = '#d6f33c';
+
+/** Muted, glassy slice colours for part-to-whole charts (largest share first). */
+export const GLASS_SERIES = ['#2f6b4c', '#5b4386', '#2f6f7e', '#8a6b2c', '#7d3a4f', '#4c5a2e', '#4a4f5c'];
+
+let uid = 0;
+/** Unique id for SVG defs (patterns, filters) so two charts on a page never collide. */
+export function svgId(prefix: string): string { return `${prefix}-${++uid}`; }
+
+/**
+ * Smooth path through points with a monotone cubic (Fritsch–Carlson): no overshoot above the
+ * highest sample, so a smoothed density line never suggests a peak that was not measured.
+ */
+export function smoothPath(pts: [number, number][]): string {
+  const n = pts.length;
+  const f = (v: number) => v.toFixed(1);
+  if (n === 0) return '';
+  if (n < 3) return pts.map((p, i) => `${i ? 'L' : 'M'}${f(p[0])},${f(p[1])}`).join('');
+  const dx: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = pts[i + 1][0] - pts[i][0];
+    m[i] = dx[i] === 0 ? 0 : (pts[i + 1][1] - pts[i][1]) / dx[i];
+  }
+  const t: number[] = new Array(n);
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += `C${f(pts[i][0] + h)},${f(pts[i][1] + t[i] * h)} ${f(pts[i + 1][0] - h)},${f(pts[i + 1][1] - t[i + 1] * h)} ${f(pts[i + 1][0])},${f(pts[i + 1][1])}`;
+  }
+  return d;
 }

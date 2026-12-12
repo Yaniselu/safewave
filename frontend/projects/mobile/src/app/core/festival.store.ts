@@ -1,8 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
-  AlertView, ApiService, AuthService, MapBundle, NotificationView, RealtimeService, ToastService, ZoneAttention, ZoneCrowd,
-} from '@sw/shared';
+  AlertView, ApiService, AuthService, MapBundle, NotificationView, RealtimeService, ToastService, ZoneAttention, ZoneCrowd, TicketView } from '@sw/shared';
 
 /** Participant-side state for the selected festival, kept live over WebSocket. */
 @Injectable({ providedIn: 'root' })
@@ -20,6 +19,9 @@ export class FestivalStore {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly lastNotification = signal<NotificationView | null>(null);
+  /** Tickets this account verified (any festival). */
+  readonly tickets = signal<TicketView[]>([]);
+  readonly ticket = computed(() => this.tickets().find((t) => t.festivalId === this.festivalId()) ?? null);
   private loadedFor: string | null = null;
   private wired = false;
 
@@ -42,6 +44,7 @@ export class FestivalStore {
         firstValueFrom(this.api.activeAlerts(fid)),
         firstValueFrom(this.api.unreadCount()),
       ]);
+      firstValueFrom(this.api.myTickets()).then((t) => this.tickets.set(t)).catch(() => undefined);
       this.bundle.set(bundle);
       this.crowd.set(bundle.crowd);
       this.attention.set(bundle.attention);

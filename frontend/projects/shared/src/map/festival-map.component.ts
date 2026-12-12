@@ -1,41 +1,74 @@
 import {
-  AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, computed, effect, inject, input, output, viewChild,
+  AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, computed, effect, inject, input, output, signal, viewChild,
 } from '@angular/core';
-import * as maplibregl from 'maplibre-gl';
-import type { GeoJSONSource, LngLatLike, Map as MlMap, Marker } from 'maplibre-gl';
-import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
-import { LngLat, MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
+import { MapBundle, Priority, ZoneAttention, ZoneCrowd, ZoneView } from '../api/models';
+import { IconComponent } from '../ui/icon.component';
 import { ICONS } from '../ui/icons';
+import { Basemap, FestivalScene } from './festival-scene';
 import { VENUE_META } from './venue-meta';
 
 export interface MapPin { id: string; lat: number; lng: number; kind: 'report' | 'help'; priority: Priority; label: string; }
 
-const HEAT_STEP = 0.00012; // degrees of longitude ≈ 10 m at 44°N
-const HEAT_RADIUS_Z14 = (HEAT_STEP * 512 * 2 ** 14 / 360) * 2.6; // 2.6 grid spacings, in px at zoom 14
-const HEAT_INTENSITY = 0.6; // measured: with this spacing/radius, heatmap-density ≈ zone density / 100
 const BASEMAP_URL = 'assets/maps/costinesti-basemap.geojson';
+let basemap: Promise<Basemap> | null = null;
+const loadBasemap = () => (basemap ??= fetch(new URL(BASEMAP_URL, document.baseURI)).then((r) => r.json()).catch(() => { basemap = null; return { features: [] }; }));
 
-// MapLibre 6 resolves its worker next to its own module, which does not exist after bundling.
-// Serve it from our own assets (same origin, so the strict CSP still holds).
-maplibregl.setWorkerUrl(new URL('assets/maplibre/maplibre-gl-worker.mjs', document.baseURI).href);
-
-/** Density → colour ramp shared by zone fills, heatmap and legend (green → yellow → red). */
-const DENSITY_RAMP: maplibregl.ExpressionSpecification = [
-  'interpolate', ['linear'], ['get', 'density'],
-  0, '#2fe09b', 45, '#b4e650', 60, '#ffc93d', 75, '#ff8a3d', 90, '#ff4d6d',
-];
+interface Marker {
+  wrap: HTMLDivElement; el: HTMLElement; lng: number; lat: number; h: number; minor?: boolean;
+  /** Higher wins when two markers overlap on screen; Infinity never hides. */
+  prio: number; anchor: 'center' | 'bottom' | 'label'; w?: number; hh?: number; below?: number; id?: string;
+}
 
 /**
- * The festival map: a fully offline, stylised basemap (OpenStreetMap-derived GeoJSON) with
- * zones coloured by live crowd density, a heat layer, 3D stages and buildings, and HTML
- * markers for services (no glyph server needed, so it works on a closed festival network).
+ * The festival map, rendered in 3D with three.js (see FestivalScene): real streets and buildings,
+ * stages, live crowd zones and an animated crowd. HTML markers for services, labels and pins
+ * float above the scene, so they stay crisp and accessible (buttons with labels).
  */
 @Component({
   selector: 'sw-festival-map',
-  template: `<div #host class="map-host"></div>`,
+  imports: [IconComponent],
+  template: `
+    <div #host class="map-host"></div>
+    <div #overlay class="overlay"></div>
+    @if (nav()) {
+      <div class="nav">
+        <button type="button" (click)="zoom(0.7)" aria-label="Zoom in"><sw-icon name="plus" [size]="17" /></button>
+        <button type="button" (click)="zoom(1.42)" aria-label="Zoom out"><sw-icon name="minus" [size]="17" /></button>
+        <button type="button" (click)="tilt()" aria-label="Switch between 2D and 3D"><sw-icon name="box" [size]="17" /></button>
+      </div>
+    }
+    @if (failed()) {
+      <div class="fallback" role="status">
+        <strong>3D map unavailable</strong>
+        <span>Your browser has WebGL turned off. The zone list and alerts still work.</span>
+      </div>
+    }
+    <div class="attrib">© OpenStreetMap contributors</div>
+  `,
   styles: [`
-    :host { display: block; position: relative; width: 100%; height: 100%; }
+    :host { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; background: #c9b791; isolation: isolate; }
     .map-host { position: absolute; inset: 0; }
+    .map-host :is(canvas) { width: 100%; height: 100%; }
+    .overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    :host ::ng-deep .mk { position: absolute; left: 0; top: 0; will-change: transform; }
+    :host ::ng-deep .mk > .a { transform: translate(-50%, -50%); pointer-events: auto; }
+    :host ::ng-deep .mk.bottom > .a { transform: translate(-50%, -100%); }
+    :host ::ng-deep .mk.label > .a { pointer-events: none; }
+    :host ::ng-deep .mk { transition: opacity .25s ease, visibility .25s; }
+    :host ::ng-deep .mk.off { opacity: 0; visibility: hidden; }
+    .nav { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; z-index: 2; }
+    .nav button {
+      width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: #f3f4ef;
+      background: rgba(20, 21, 23, 0.62); border: 1px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(14px);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .nav button:hover { background: rgba(20, 21, 23, 0.82); transform: scale(1.06); }
+    .nav button:active { transform: scale(0.94); }
+    .attrib { position: absolute; right: 8px; bottom: var(--sw-map-attrib-bottom, 6px); font: 500 10px/1 var(--sw-font, system-ui); color: rgba(20, 20, 20, 0.72);
+      background: rgba(255, 255, 255, 0.55); padding: 3px 6px; border-radius: 999px; pointer-events: none; z-index: 2; }
+    .fallback { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; padding: 24px;
+      background: #151618; color: #f3f4ef; font: 500 13px/1.4 var(--sw-font, system-ui); }
+    .fallback span { color: rgba(243, 244, 239, 0.6); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -58,16 +91,19 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   readonly pinSelected = output<MapPin>();
   readonly mapClicked = output<{ lat: number; lng: number }>();
 
+  readonly failed = signal(false);
+  readonly nav = signal(false);
+
   private readonly host = viewChild.required<ElementRef<HTMLDivElement>>('host');
+  private readonly overlay = viewChild.required<ElementRef<HTMLDivElement>>('overlay');
   private readonly zone = inject(NgZone);
-  private map: MlMap | null = null;
-  private loaded = false;
-  private venueMarkers: Marker[] = [];
-  private labelMarkers: Marker[] = [];
+  private scene: FestivalScene | null = null;
+  private venues: (Marker & { id: string })[] = [];
+  private labels: (Marker & { id: string })[] = [];
   private pinMarkers: Marker[] = [];
-  private userMarker: Marker | null = null;
-  private pickMarker: Marker | null = null;
-  private resizeObserver: ResizeObserver | null = null;
+  private user: Marker | null = null;
+  private pick: Marker | null = null;
+  private layoutQueued = false;
 
   private readonly densityById = computed(() => {
     const m = new Map<string, number>();
@@ -76,12 +112,12 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   });
 
   constructor() {
-    effect(() => { this.densityById(); this.attention(); this.selectedZoneId(); if (this.loaded) this.updateZones(); });
-    effect(() => { const p = this.pins(); if (this.loaded) this.renderPins(p); });
-    effect(() => { const u = this.userLocation(); if (this.loaded) this.renderUser(u); });
-    effect(() => { const p = this.pickedLocation(); if (this.loaded) this.renderPick(p); });
-    effect(() => { const v = this.showVenues(); this.venueMarkers.forEach((m) => (m.getElement().style.display = v ? '' : 'none')); });
-    effect(() => { const h = this.showHeat(); if (this.loaded) this.map!.setLayoutProperty('crowd-heat', 'visibility', h ? 'visible' : 'none'); });
+    effect(() => { this.densityById(); this.attention(); this.selectedZoneId(); this.zone.runOutsideAngular(() => this.updateCrowd()); });
+    effect(() => { const p = this.pins(); this.zone.runOutsideAngular(() => this.renderPins(p)); });
+    effect(() => { const u = this.userLocation(); this.zone.runOutsideAngular(() => (this.user = this.single(this.user, u, 'sw-me', null, false))); });
+    effect(() => { const p = this.pickedLocation(); this.zone.runOutsideAngular(() => (this.pick = this.single(this.pick, p, 'sw-pick', 'map-pin', true))); });
+    effect(() => { const v = this.showVenues(); this.venues.forEach((m) => (m.wrap.style.display = v ? '' : 'none')); });
+    effect(() => { const h = this.showHeat(); this.scene?.setHeatVisible(h); });
   }
 
   ngAfterViewInit() {
@@ -89,225 +125,118 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this.resizeObserver?.disconnect();
-    this.map?.remove();
-    this.map = null;
+    this.scene?.dispose();
+    this.scene = null;
   }
 
-  flyToZone(zoneId: string) {
-    const z = this.bundle().zones.find((x) => x.id === zoneId);
-    if (z && this.map) this.map.flyTo({ center: [z.centerLng, z.centerLat], zoom: 17.4, pitch: this.pitch(), duration: 1200, essential: true });
-  }
-
-  flyTo(lat: number, lng: number, zoom = 17.6) {
-    this.map?.flyTo({ center: [lng, lat], zoom, duration: 1100, essential: true });
-  }
-
-  recenter() {
-    const f = this.bundle().festival;
-    this.map?.flyTo({ center: [f.centerLng, f.centerLat], zoom: this.fitZoom(f.defaultZoom), bearing: f.bearing, pitch: this.pitch(), duration: 1000 });
-  }
+  flyToZone(zoneId: string) { this.scene?.flyToZone(zoneId); }
+  flyTo(lat: number, lng: number, zoom = 17.6) { this.scene?.flyTo(lat, lng, zoom); }
+  recenter() { this.scene?.recenter(); }
+  zoom(f: number) { this.scene?.zoomBy(f); }
+  tilt() { this.scene?.toggleTilt(); }
 
   private init() {
-    const f = this.bundle().festival;
-    const map = new maplibregl.Map({
-      container: this.host().nativeElement,
-      style: {
-        version: 8,
-        sources: {},
-        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0a1120' } }],
-      },
-      center: [f.centerLng, f.centerLat],
-      zoom: this.fitZoom(f.defaultZoom) - 1.2,
-      bearing: f.bearing - 25,
-      pitch: 20,
-      maxPitch: 70,
-      minZoom: 14,
-      maxZoom: 19.5,
-      maxBounds: [[f.centerLng - 0.035, f.centerLat - 0.022], [f.centerLng + 0.035, f.centerLat + 0.022]],
-      interactive: this.interactive(),
-      attributionControl: { compact: true, customAttribution: '© OpenStreetMap contributors · Overture Maps' },
-      dragRotate: true,
-      pitchWithRotate: true,
-    });
-    this.map = map;
-    if (!this.compact() && this.host().nativeElement.clientWidth >= 600) map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true }), 'top-right');
-    this.resizeObserver = new ResizeObserver(() => map.resize());
-    this.resizeObserver.observe(this.host().nativeElement);
-
-    map.on('load', async () => {
-      const basemap = await fetch(BASEMAP_URL).then((r) => r.json()).catch(() => ({ type: 'FeatureCollection', features: [] }));
-      this.addBasemap(map, basemap);
-      this.addZones(map);
-      this.addVenueFootprints(map);
-      this.loaded = true;
-      this.updateZones();
-      this.renderVenues();
-      this.renderZoneLabels();
-      this.renderPins(this.pins());
-      this.renderUser(this.userLocation());
-      this.renderPick(this.pickedLocation());
-      if (!this.showHeat()) map.setLayoutProperty('crowd-heat', 'visibility', 'none');
-      // Cinematic entrance: swing into the festival's orientation.
-      map.easeTo({ zoom: this.fitZoom(f.defaultZoom), bearing: f.bearing, pitch: this.pitch(), duration: 1800, easing: (t: number) => 1 - Math.pow(1 - t, 3) });
-    });
-
-    map.on('click', (e) => {
-      const hits = map.queryRenderedFeatures(e.point, { layers: ['zones-fill'] });
-      this.zone.run(() => {
-        this.mapClicked.emit({ lat: e.lngLat.lat, lng: e.lngLat.lng });
-        if (hits.length) {
-          const z = this.bundle().zones.find((x) => x.id === hits[0].properties?.['id']);
+    const el = this.host().nativeElement;
+    const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try {
+      this.scene = new FestivalScene(el, this.bundle(), { interactive: this.interactive(), compact: this.compact(), pitch: this.pitch(), reducedMotion }, {
+        click: (lat, lng, zoneId) => this.zone.run(() => {
+          this.mapClicked.emit({ lat, lng });
+          const z = zoneId ? this.bundle().zones.find((x) => x.id === zoneId) : null;
           if (z) this.zoneSelected.emit(z);
-        }
+        }),
+        viewChanged: () => this.queueLayout(),
       });
-    });
-    map.on('mouseenter', 'zones-fill', () => (map.getCanvas().style.cursor = 'pointer'));
-    map.on('mouseleave', 'zones-fill', () => (map.getCanvas().style.cursor = ''));
-  }
-
-  private addBasemap(map: MlMap, data: FeatureCollection) {
-    map.addSource('base', { type: 'geojson', data });
-    map.addLayer({ id: 'sea', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'sea'], paint: { 'fill-color': '#061a2e' } });
-    map.addLayer({ id: 'sea-edge', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'sea'], paint: { 'line-color': '#1d6fa3', 'line-width': 1.2, 'line-opacity': 0.55, 'line-blur': 1 } });
-    map.addLayer({ id: 'sand', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'sand'], paint: { 'fill-color': '#1d1b17', 'fill-opacity': 0.9 } });
-    map.addLayer({ id: 'green', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'green'], paint: { 'fill-color': '#0d2019', 'fill-opacity': 0.9 } });
-    map.addLayer({ id: 'site', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'site'], paint: { 'fill-color': '#0f1830', 'fill-opacity': 0.85 } });
-    map.addLayer({
-      id: 'site-edge', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'site'],
-      paint: { 'line-color': '#2ee6ff', 'line-width': 1.4, 'line-opacity': 0.5, 'line-dasharray': [3, 2] },
-    });
-    map.addLayer({
-      id: 'roads', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'road'],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: {
-        'line-color': ['match', ['get', 'tier'], 'major', '#2a3a5c', 'minor', '#1f2b45', '#1a243a'],
-        'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 14, ['match', ['get', 'tier'], 'major', 2, 'minor', 1, 0.6], 18, ['match', ['get', 'tier'], 'major', 14, 'minor', 8, 3]],
-      },
-    });
-    map.addLayer({
-      id: 'buildings', type: 'fill-extrusion', source: 'base', filter: ['==', ['get', 'kind'], 'building'],
-      paint: {
-        'fill-extrusion-color': '#16213a',
-        'fill-extrusion-height': ['coalesce', ['get', 'h'], 6],
-        'fill-extrusion-opacity': 0.88,
-        'fill-extrusion-vertical-gradient': true,
-      },
-    });
-  }
-
-  private addZones(map: MlMap) {
-    map.addSource('zones', { type: 'geojson', data: this.zoneCollection() });
-    map.addSource('heat', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({
-      id: 'crowd-heat', type: 'heatmap', source: 'heat',
-      paint: {
-        // Points sit on a fixed ~10 m grid and the radius doubles per zoom level like the grid spacing does,
-        // so the overlap is constant: heatmap-density ≈ zone density / 100 at every zoom. The colour ramp
-        // below therefore matches the zone colours and the legend, and fades smoothly between zones.
-        'heatmap-weight': ['interpolate', ['linear'], ['get', 'density'], 0, 0, 100, 1],
-        'heatmap-intensity': HEAT_INTENSITY,
-        'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 14, HEAT_RADIUS_Z14, 20, HEAT_RADIUS_Z14 * 64],
-        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.85, 18, 0.7],
-        'heatmap-color': [
-          'interpolate', ['linear'], ['heatmap-density'],
-          0, 'rgba(47,224,155,0)', 0.06, 'rgba(47,224,155,0.28)', 0.25, 'rgba(47,224,155,0.55)', 0.45, 'rgba(190,232,80,0.62)',
-          0.6, 'rgba(255,201,61,0.7)', 0.75, 'rgba(255,138,61,0.78)', 0.9, 'rgba(255,77,109,0.86)', 1, 'rgba(255,40,90,0.92)',
-        ],
-      },
-    });
-    map.addLayer({
-      id: 'zones-fill', type: 'fill', source: 'zones',
-      paint: { 'fill-color': DENSITY_RAMP, 'fill-opacity': ['case', ['get', 'selected'], 0.38, 0.2] },
-    });
-    map.addLayer({
-      id: 'zones-glow', type: 'line', source: 'zones',
-      paint: { 'line-color': DENSITY_RAMP, 'line-width': ['case', ['get', 'selected'], 9, 5], 'line-blur': 6, 'line-opacity': 0.55 },
-    });
-    map.addLayer({
-      id: 'zones-line', type: 'line', source: 'zones',
-      paint: { 'line-color': DENSITY_RAMP, 'line-width': ['case', ['get', 'selected'], 2.6, 1.4], 'line-opacity': 0.95 },
-    });
-    map.addLayer({
-      id: 'zones-flag', type: 'line', source: 'zones', filter: ['==', ['get', 'flagged'], true],
-      paint: { 'line-color': '#ffffff', 'line-width': 1.2, 'line-dasharray': [1, 2], 'line-opacity': 0.9 },
-    });
-    let phase = 0;
-    // Gentle "breathing" on flagged zones so attention items are visible without being noisy.
-    const tick = () => {
-      if (!this.map) return;
-      phase = (phase + 0.04) % (Math.PI * 2);
-      if (this.map.getLayer('zones-flag')) this.map.setPaintProperty('zones-flag', 'line-opacity', 0.45 + 0.45 * Math.sin(phase));
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
-
-  private addVenueFootprints(map: MlMap) {
-    const features: Feature<Polygon>[] = this.bundle().venues.filter((v) => v.footprint?.length).map((v) => ({
-      type: 'Feature', properties: { kind: v.kind, h: Math.max(v.heightM, 3) }, geometry: { type: 'Polygon', coordinates: [v.footprint as LngLat[]] },
-    }));
-    map.addSource('venues-3d', { type: 'geojson', data: { type: 'FeatureCollection', features } });
-    map.addLayer({
-      id: 'venues-3d', type: 'fill-extrusion', source: 'venues-3d',
-      paint: {
-        'fill-extrusion-color': ['match', ['get', 'kind'], 'STAGE', '#5b3fd6', 'MEDICAL', '#b8344f', '#24406e'],
-        'fill-extrusion-height': ['get', 'h'],
-        'fill-extrusion-opacity': 0.95,
-      },
-    });
-  }
-
-  private zoneCollection(): FeatureCollection<Polygon> {
-    const d = this.densityById();
-    const flagged = new Set(this.attention().filter((a) => a.flagged).map((a) => a.zoneId));
-    const sel = this.selectedZoneId();
-    return {
-      type: 'FeatureCollection',
-      features: this.bundle().zones.map((z) => ({
-        type: 'Feature',
-        properties: { id: z.id, name: z.name, density: d.get(z.id) ?? 0, flagged: flagged.has(z.id), selected: z.id === sel },
-        geometry: { type: 'Polygon', coordinates: [closeRing(z.polygon)] },
-      })),
-    };
-  }
-
-  /** The festival's default zoom is tuned for a ~1000 px wide map; zoom out on narrower screens. */
-  private fitZoom(base: number): number {
-    const w = this.host().nativeElement.clientWidth || 1000;
-    return base + Math.log2(Math.min(1, Math.max(w, 320) / 1000)) * 0.5 + (this.compact() ? -0.3 : 0);
-  }
-
-  /** Samples points on a grid inside each zone; their weight is the zone density. */
-  private heatCollection(): FeatureCollection<Point> {
-    const d = this.densityById();
-    const features: Feature<Point>[] = [];
-    for (const z of this.bundle().zones) {
-      const density = d.get(z.id) ?? 0;
-      const ring = z.polygon;
-      const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
-      const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      const step = HEAT_STEP;
-      const stepY = HEAT_STEP * 0.72; // ≈ same metres as step at this latitude
-      for (let x = minX + step / 2; x < maxX; x += step) {
-        for (let y = minY + stepY / 2; y < maxY; y += stepY) {
-          if (inside(ring, x, y)) features.push({ type: 'Feature', properties: { density }, geometry: { type: 'Point', coordinates: [x, y] } });
-        }
-      }
+    } catch {
+      this.zone.run(() => this.failed.set(true));
+      return;
     }
-    return { type: 'FeatureCollection', features };
+    this.zone.run(() => this.nav.set(this.interactive() && !this.compact() && el.clientWidth >= 600));
+    this.renderVenues();
+    this.renderZoneLabels();
+    this.updateCrowd();
+    this.renderPins(this.pins());
+    this.user = this.single(null, this.userLocation(), 'sw-me', null, false);
+    this.pick = this.single(null, this.pickedLocation(), 'sw-pick', 'map-pin', true);
+    this.scene.setHeatVisible(this.showHeat());
+    loadBasemap().then((b) => this.scene?.setBasemap(b));
   }
 
-  private updateZones() {
-    if (!this.map) return;
-    (this.map.getSource('zones') as GeoJSONSource | undefined)?.setData(this.zoneCollection());
-    (this.map.getSource('heat') as GeoJSONSource | undefined)?.setData(this.heatCollection());
-    this.updateZoneLabels();
+  private updateCrowd() {
+    if (!this.scene) return;
+    const flagged = new Set(this.attention().filter((a) => a.flagged).map((a) => a.zoneId));
+    this.scene.setCrowd(this.densityById(), flagged, this.selectedZoneId());
+    const d = this.densityById();
+    for (const m of this.labels) {
+      const pct = d.get(m.id) ?? 0;
+      (m.el.querySelector('.p') as HTMLElement).textContent = `${pct}%`;
+      m.el.classList.toggle('hot', pct >= 70);
+      m.el.classList.toggle('flagged', flagged.has(m.id));
+      m.el.classList.toggle('sel', m.id === this.selectedZoneId());
+      m.w = undefined; // text changed: measure again on next layout
+    }
+    this.queueLayout();
+  }
+
+  // ───────────────────────────────────────────── HTML overlays
+
+  private queueLayout() {
+    if (this.layoutQueued) return;
+    this.layoutQueued = true;
+    queueMicrotask(() => { this.layoutQueued = false; this.layout(); });
+  }
+
+  private layout() {
+    const s = this.scene;
+    if (!s) return;
+    const all: Marker[] = [...this.labels, ...this.venues, ...this.pinMarkers];
+    if (this.user) all.push(this.user);
+    if (this.pick) all.push(this.pick);
+    // Zoomed out, only stages and medical points keep their markers (less clutter).
+    const far = s.distance() > 520;
+    const sel = this.selectedZoneId();
+    const shown: { m: Marker; x: number; y: number; prio: number }[] = [];
+    for (const m of all) {
+      const p = s.toScreen(m.lng, m.lat, m.h);
+      const hidden = !p.visible || (far && !!m.minor) || m.wrap.style.display === 'none';
+      if (hidden) { m.wrap.classList.add('off'); continue; }
+      m.wrap.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+      m.wrap.style.zIndex = String(Math.max(1, 100000 - Math.round(p.depth)));
+      shown.push({ m, x: p.x, y: p.y, prio: m.id && m.id === sel ? 95 : m.prio });
+    }
+    // Declutter: keep the most important marker where two would overlap on screen.
+    shown.sort((a, b) => b.prio - a.prio);
+    const placed: [number, number, number, number][] = [];
+    for (const it of shown) {
+      const m = it.m;
+      if (!m.w) {
+        // Venue names hang below their icon: include that tag in the footprint.
+        const tag = m.el.querySelector<HTMLElement>('.sw-venue-tag');
+        m.w = Math.max(m.el.offsetWidth, tag?.offsetWidth ?? 0); m.hh = m.el.offsetHeight; m.below = tag ? 5 + tag.offsetHeight : 0;
+      }
+      const w = m.w + 4, h = (m.hh ?? 0) + 4;
+      const x0 = it.x - w / 2, y0 = m.anchor === 'bottom' ? it.y - h : it.y - h / 2;
+      const box: [number, number, number, number] = [x0, y0, x0 + w, y0 + h + (m.below ?? 0)];
+      const hit = it.prio !== Infinity && placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+      m.wrap.classList.toggle('off', hit);
+      if (!hit) placed.push(box);
+    }
+  }
+
+  private marker(el: HTMLElement, lng: number, lat: number, h: number, kind: 'center' | 'bottom' | 'label'): Marker {
+    const wrap = document.createElement('div');
+    wrap.className = `mk ${kind}`;
+    const a = document.createElement('div');
+    a.className = 'a';
+    a.appendChild(el);
+    wrap.appendChild(a);
+    this.overlay().nativeElement.appendChild(wrap);
+    return { wrap, el, lng, lat, h, anchor: kind, prio: 50 };
   }
 
   private renderVenues() {
-    this.venueMarkers.forEach((m) => m.remove());
-    this.venueMarkers = this.bundle().venues.map((v) => {
+    const show = this.showVenues();
+    this.venues = this.bundle().venues.map((v) => {
       const meta = VENUE_META[v.kind];
       const el = document.createElement('button');
       el.type = 'button';
@@ -323,40 +252,26 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
         el.appendChild(tag);
       }
       el.addEventListener('click', (e) => { e.stopPropagation(); this.zone.run(() => this.venueSelected.emit(v.id)); });
-      if (!this.showVenues()) el.style.display = 'none';
-      return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([v.lng, v.lat]).addTo(this.map!);
+      const prio = v.kind === 'STAGE' ? 80 : v.kind === 'MEDICAL' ? 75 : v.kind === 'ENTRANCE' ? 55 : 30;
+      const m = { ...this.marker(el, v.lng, v.lat, this.scene!.venueTop(v.id), 'center'), id: v.id, prio, minor: prio === 30 };
+      if (!show) m.wrap.style.display = 'none';
+      return m;
     });
   }
 
   private renderZoneLabels() {
-    this.labelMarkers.forEach((m) => m.remove());
-    this.labelMarkers = this.bundle().zones.map((z) => {
+    this.labels = this.bundle().zones.map((z) => {
       const el = document.createElement('div');
       el.className = 'sw-zone-label';
-      el.dataset['zone'] = z.id;
       el.innerHTML = '<span class="n"></span><span class="p"></span>';
       (el.querySelector('.n') as HTMLElement).textContent = z.name.split(' · ')[0];
-      return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([z.centerLng, z.centerLat]).addTo(this.map!);
+      return { ...this.marker(el, z.centerLng, z.centerLat, 2, 'label'), id: z.id, prio: 60 };
     });
-    this.updateZoneLabels();
-  }
-
-  private updateZoneLabels() {
-    const d = this.densityById();
-    const active = new Map(this.attention().map((a) => [a.zoneId, a]));
-    for (const m of this.labelMarkers) {
-      const el = m.getElement();
-      const id = el.dataset['zone']!;
-      const pct = d.get(id) ?? 0;
-      (el.querySelector('.p') as HTMLElement).textContent = `${pct}%`;
-      el.classList.toggle('hot', pct >= 70);
-      el.classList.toggle('flagged', !!active.get(id)?.flagged);
-      el.classList.toggle('sel', id === this.selectedZoneId());
-    }
   }
 
   private renderPins(pins: MapPin[]) {
-    this.pinMarkers.forEach((m) => m.remove());
+    if (!this.scene) return;
+    this.pinMarkers.forEach((m) => m.wrap.remove());
     this.pinMarkers = pins.map((p) => {
       const el = document.createElement('button');
       el.type = 'button';
@@ -365,60 +280,39 @@ export class FestivalMapComponent implements AfterViewInit, OnDestroy {
       el.setAttribute('aria-label', p.label);
       el.appendChild(svgIcon(p.kind === 'help' ? 'hand-heart' : 'triangle-alert', 13));
       el.addEventListener('click', (e) => { e.stopPropagation(); this.zone.run(() => this.pinSelected.emit(p)); });
-      return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(this.map!);
+      return { ...this.marker(el, p.lng, p.lat, 0, 'bottom'), prio: Infinity };
     });
+    this.queueLayout();
   }
 
-  private renderUser(u: { lat: number; lng: number } | null) {
-    this.userMarker?.remove();
-    this.userMarker = null;
-    if (!u || !this.map) return;
+  private single(prev: Marker | null, at: { lat: number; lng: number } | null, cls: string, icon: string | null, bottom: boolean): Marker | null {
+    prev?.wrap.remove();
+    if (!at || !this.scene) return null;
     const el = document.createElement('div');
-    el.className = 'sw-me';
-    this.userMarker = new maplibregl.Marker({ element: el }).setLngLat([u.lng, u.lat]).addTo(this.map);
+    el.className = cls;
+    if (icon) el.appendChild(svgIcon(icon, 26));
+    const m: Marker = { ...this.marker(el, at.lng, at.lat, 0, bottom ? 'bottom' : 'center'), prio: Infinity };
+    m.wrap.querySelector('.a')!.setAttribute('style', 'pointer-events:none');
+    this.queueLayout();
+    return m;
   }
-
-  private renderPick(p: { lat: number; lng: number } | null) {
-    this.pickMarker?.remove();
-    this.pickMarker = null;
-    if (!p || !this.map) return;
-    const el = document.createElement('div');
-    el.className = 'sw-pick';
-    el.appendChild(svgIcon('map-pin', 26));
-    this.pickMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lng, p.lat] as LngLatLike).addTo(this.map);
-  }
-}
-
-function closeRing(r: LngLat[]): LngLat[] {
-  if (!r.length) return r;
-  const [a, b] = [r[0], r[r.length - 1]];
-  return a[0] === b[0] && a[1] === b[1] ? r : [...r, a];
-}
-
-function inside(ring: LngLat[], x: number, y: number): boolean {
-  let c = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
-  }
-  return c;
 }
 
 function svgIcon(name: string, size: number): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', String(size));
-  svg.setAttribute('height', String(size));
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
+  const el = document.createElementNS(ns, 'svg');
+  el.setAttribute('width', String(size));
+  el.setAttribute('height', String(size));
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('fill', 'none');
+  el.setAttribute('stroke', 'currentColor');
+  el.setAttribute('stroke-width', '2');
+  el.setAttribute('stroke-linecap', 'round');
+  el.setAttribute('stroke-linejoin', 'round');
   for (const [tag, attrs] of ICONS[name] ?? []) {
     const c = document.createElementNS(ns, tag);
     for (const [k, v] of Object.entries(attrs)) c.setAttribute(k, String(v));
-    svg.appendChild(c);
+    el.appendChild(c);
   }
-  return svg;
+  return el;
 }

@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { Analytics, ApiService, CATEGORY_LABEL, FeedbackSummary, IconComponent, NumberTickerComponent, errorMessage } from '@sw/shared';
+import {
+  Analytics, ApiService, AuthService, CATEGORY_LABEL, FeedbackSummary, IconComponent, NumberTickerComponent, REQUESTED_TEAM_LABEL, RequestedTeam,
+  RevealDirective, ToastService, errorMessage,
+} from '@sw/shared';
 import { DensityLinesComponent } from '../charts/density-lines.component';
 import { HBarsComponent, HBarRow } from '../charts/hbars.component';
 import { CATEGORY_ORDER, CATEGORY_SHORT, SERIES, hhmm } from '../charts/palette';
@@ -13,7 +17,7 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
 
 @Component({
   selector: 'sw-analytics',
-  imports: [IconComponent, NumberTickerComponent, StackedBarsComponent, DensityLinesComponent, HBarsComponent],
+  imports: [RouterLink, IconComponent, NumberTickerComponent, StackedBarsComponent, DensityLinesComponent, HBarsComponent, RevealDirective],
   template: `
     <div class="page">
       <div class="page-title">
@@ -44,6 +48,49 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
               <span class="s">safety {{ f.averageSafety != null ? f.averageSafety.toFixed(1) : '—' }}/5 · {{ f.count }} ratings</span></div>
           }
         </section>
+
+        @if (a.organizer; as o) {
+          <section class="org" aria-label="Organizer overview">
+            <div class="panel card tix" swReveal>
+              <div class="card-head"><h2><sw-icon name="badge-check" [size]="16" /> Ticket holders</h2>
+                @if (canImport()) { <button class="btn ghost sm" (click)="importing.set(!importing())"><sw-icon name="plus" [size]="14" /> Import codes</button> }</div>
+              <div class="ring-row">
+                <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+                  <circle cx="60" cy="60" r="50" class="trk" />
+                  <circle cx="60" cy="60" r="50" class="val draw" pathLength="1" [style.stroke-dasharray]="ticketPct() / 100 + ' 1'" transform="rotate(-90 60 60)" />
+                </svg>
+                <div class="ring-txt"><b><sw-number [value]="ticketPct()" suffix="%" /></b><small>verified</small></div>
+                <ul class="legend-list">
+                  <li><i class="lime"></i><span>Verified</span><b>{{ o.ticketsVerified }}</b></li>
+                  <li><i></i><span>Imported codes</span><b>{{ o.ticketsTotal }}</b></li>
+                  <li><i class="blue"></i><span>Help from ticket holders</span><b>{{ o.helpFromVerified }}</b></li>
+                </ul>
+              </div>
+              @if (importing()) {
+                <div class="imp">
+                  <textarea class="input" rows="4" [value]="codes()" (input)="codes.set($any($event.target).value)" placeholder="Paste ticket codes, one per line or comma-separated"></textarea>
+                  <div class="row"><input class="input grow" [value]="ticketType()" (input)="ticketType.set($any($event.target).value)" placeholder="Ticket type (e.g. Weekend pass)" />
+                    <button class="btn primary" (click)="importCodes()" [disabled]="!parsedCodes().length || busy()">Import {{ parsedCodes().length || '' }}</button></div>
+                  <p class="faint s">Codes are stored as one-way fingerprints. Duplicates are skipped.</p>
+                </div>
+              }
+            </div>
+            <div class="panel card" swReveal style="--d: 1">
+              <div class="card-head"><h2><sw-icon name="phone-call" [size]="16" /> Who participants call</h2><span class="faint s">last {{ a.hours }} h</span></div>
+              <sw-hbars [data]="teamCalls()" color="#d6f33c" />
+            </div>
+            <div class="panel card resp" swReveal style="--d: 2">
+              <div class="card-head"><h2><sw-icon name="hourglass" [size]="16" /> Help response</h2></div>
+              <div class="kv">
+                <div><span class="l">Avg. time to resolve</span><b>{{ o.avgHelpResolutionMin != null ? o.avgHelpResolutionMin + ' min' : '—' }}</b></div>
+                <div><span class="l">Resolved</span><b><sw-number [value]="o.helpResolved" /></b></div>
+                <div [class.warn]="o.helpWaitingOver10Min > 0"><span class="l">Waiting &gt; 10 min</span><b><sw-number [value]="o.helpWaitingOver10Min" /></b></div>
+                <div><span class="l">Staff on duty</span><b>{{ onDuty() }}<small> / {{ staffTotal() }}</small></b></div>
+              </div>
+              @if (o.helpWaitingOver10Min > 0) { <a class="btn sm danger" routerLink="/help"><sw-icon name="hand-heart" [size]="14" /> Open help queue</a> }
+            </div>
+          </section>
+        }
 
         <div class="grid two">
           <section class="panel card">
@@ -101,6 +148,24 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
     .wide { margin-bottom: 16px; }
     .tbl { max-height: 270px; overflow: auto; }
     .table.compact td, .table.compact th { padding: 8px 6px; }
+    .org { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .card-head h2 { display: flex; align-items: center; gap: 8px; } .card-head h2 sw-icon { color: var(--sw-lime); }
+    .ring-row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 18px; position: relative; }
+    .ring { width: 120px; height: 120px; } .ring .trk { fill: none; stroke: var(--sw-surface-3); stroke-width: 12; }
+    .ring .val { fill: none; stroke: var(--sw-lime); stroke-width: 12; stroke-linecap: round; filter: drop-shadow(0 0 8px rgba(214, 243, 60, .45)); }
+    .ring-txt { position: absolute; left: 0; width: 120px; text-align: center; display: flex; flex-direction: column; b { font: 650 24px/1 var(--sw-font-display); } small { font-size: 11px; color: var(--sw-text-3); } }
+    .legend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px;
+      li { display: flex; align-items: center; gap: 8px; } span { flex: 1; color: var(--sw-text-2); } b { font-variant-numeric: tabular-nums; }
+      i { width: 9px; height: 9px; border-radius: 50%; background: var(--sw-surface-3); } i.lime { background: var(--sw-lime); } i.blue { background: #6ea0ff; } }
+    .imp { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; animation: sw-rise .35s var(--sw-ease); textarea { resize: vertical; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+      .row { display: flex; gap: 8px; } .grow { flex: 1; } }
+    .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;
+      div { padding: 12px; border-radius: 16px; background: var(--sw-surface); display: flex; flex-direction: column; gap: 4px; }
+      b { font: 650 22px/1.1 var(--sw-font-display); small { font-size: 13px; color: var(--sw-text-3); } }
+      .warn { background: rgba(255, 77, 109, .12); b { color: #ff9db0; } } }
+    .s { font-size: 12px; }
+    @media (max-width: 1300px) { .org { grid-template-columns: 1fr 1fr; } .tix { grid-column: 1 / -1; } }
+    @media (max-width: 760px) { .org { grid-template-columns: 1fr; } .ring-row { grid-template-columns: 100px 1fr; } .ring { width: 100px; height: 100px; } .ring-txt { width: 100px; } }
     @media (max-width: 1300px) { .stats { grid-template-columns: repeat(3, 1fr); } .three { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 1000px) { .two, .three { grid-template-columns: 1fr; } }
   `],
@@ -120,6 +185,20 @@ export class AnalyticsPage {
   readonly helpShort = HELP_SHORT;
   readonly helpColor = HELP_COLOR;
   readonly hhmm = hhmm;
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  readonly canImport = computed(() => this.auth.hasRole('MANAGER', 'ADMIN'));
+  readonly importing = signal(false);
+  readonly codes = signal('');
+  readonly ticketType = signal('');
+  readonly busy = signal(false);
+  readonly parsedCodes = computed(() => [...new Set(this.codes().split(/[\s,;]+/).map((c) => c.trim()).filter((c) => c.length >= 6))]);
+  readonly ticketPct = computed(() => { const o = this.data()?.organizer; return o && o.ticketsTotal > 0 ? Math.round((o.ticketsVerified / o.ticketsTotal) * 100) : 0; });
+  readonly teamCalls = computed<HBarRow[]>(() => Object.entries(this.data()?.organizer?.helpByTeam ?? {}).map(([k, v]) => ({
+    key: k, label: REQUESTED_TEAM_LABEL[k as RequestedTeam] ?? k, value: v,
+  })).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)));
+  readonly staffTotal = computed(() => (this.data()?.teams ?? []).reduce((s, t) => s + t.members, 0));
+  readonly onDuty = computed(() => (this.data()?.teams ?? []).reduce((s, t) => s + t.members - t.offDuty, 0));
 
   readonly totalReports = computed(() => (this.data()?.reports ?? []).reduce((a, b) => a + Object.values(b.counts).reduce((x, y) => x + y, 0), 0));
   readonly totalHelp = computed(() => (this.data()?.help ?? []).reduce((a, b) => a + Object.values(b.counts).reduce((x, y) => x + y, 0), 0));
@@ -134,6 +213,19 @@ export class AnalyticsPage {
 
   constructor() {
     effect(() => { this.hours(); this.store.reportsVersion(); this.store.helpVersion(); untracked(() => this.load()); });
+  }
+
+  async importCodes() {
+    const fid = this.store.festivalId();
+    if (!fid || !this.parsedCodes().length) return;
+    this.busy.set(true);
+    try {
+      const r = await firstValueFrom(this.api.importTickets(fid, this.parsedCodes(), this.ticketType().trim() || null));
+      this.toast.success(`${r.imported} ticket codes imported`, r.skipped ? `${r.skipped} were already imported` : undefined);
+      this.codes.set(''); this.importing.set(false);
+      await this.load();
+    } catch (e) { this.toast.error('Import failed', errorMessage(e)); }
+    finally { this.busy.set(false); }
   }
 
   async load() {

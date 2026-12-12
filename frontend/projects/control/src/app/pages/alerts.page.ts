@@ -70,10 +70,10 @@ import { OpsStore } from '../core/ops.store';
   styles: [`
     .layout { display: grid; grid-template-columns: 480px minmax(0, 1fr); gap: 16px; align-items: start; }
     .composer { display: flex; flex-direction: column; gap: 14px; }
-    .ai-note { font-size: 12.5px; color: #cdbdff; display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(167,139,250,.08); border: 1px solid rgba(167,139,250,.25); }
+    .ai-note { font-size: 12.5px; color: #cdbdff; display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-radius: 14px; background: rgba(167,139,250,.08); border: 1px solid rgba(167,139,250,.25); }
     .two { display: grid; grid-template-columns: auto 1fr; gap: 14px; }
     .lbl { display: block; font: 600 10.5px var(--sw-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sw-text-3); margin-bottom: 6px; }
-    .toast { display: flex; gap: 12px; padding: 13px; border-radius: 16px; background: rgba(46,230,255,.07); border: 1px solid rgba(46,230,255,.25); }
+    .toast { display: flex; gap: 12px; padding: 13px; border-radius: 20px; background: rgba(214, 243, 60, .07); border: 1px solid rgba(214, 243, 60, .25); }
     .toast.warn { background: rgba(255,201,61,.08); border-color: rgba(255,201,61,.3); } .toast.crit { background: rgba(255,77,109,.1); border-color: rgba(255,77,109,.4); }
     .toast p { font-size: 13px; color: var(--sw-text-2); margin-top: 2px; white-space: pre-line; }
     .err { color: #ff98aa; font-size: 13px; }
@@ -83,7 +83,7 @@ import { OpsStore } from '../core/ops.store';
     .al small { font-size: 12px; }
     .grow { flex: 1; min-width: 0; } .grow b { margin-right: 6px; }
     .chip.sm { font-size: 10.5px; padding: 1px 7px; height: auto; display: inline-flex; gap: 3px; align-items: center; }
-    .pi { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(46,230,255,.1); color: var(--sw-cyan); flex: none; }
+    .pi { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(214, 243, 60, .1); color: var(--sw-cyan); flex: none; }
     .pi.warn { background: rgba(255,201,61,.12); color: var(--sw-yellow); } .pi.crit { background: rgba(255,77,109,.14); color: var(--sw-red); }
     @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
   `],

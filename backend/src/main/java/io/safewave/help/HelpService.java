@@ -1,5 +1,9 @@
 package io.safewave.help;
 
+import java.util.Set;
+
+import io.safewave.ticket.TicketService;
+
 import io.safewave.common.ApiException;
 import io.safewave.common.AuditService;
 import io.safewave.common.Priority;
@@ -43,10 +47,15 @@ public class HelpService {
     private final RateLimiter limiter;
     private final UserRepository users;
     private final AuditService audit;
+    private final TeamMemberRepository members;
+    private final TicketService tickets;
 
     public HelpService(HelpRequestRepository requests, FestivalService festivals, ZoneDirectory zones, AccessService access,
                        DispatchService dispatch, TeamRepository teams, NotificationService notifications,
-                       RealtimePublisher realtime, RateLimiter limiter, UserRepository users, AuditService audit) {
+                       RealtimePublisher realtime, RateLimiter limiter, UserRepository users, AuditService audit,
+                       TeamMemberRepository members, TicketService tickets) {
+        this.members = members;
+        this.tickets = tickets;
         this.requests = requests;
         this.festivals = festivals;
         this.zones = zones;
@@ -73,9 +82,12 @@ public class HelpService {
         h.setRequesterId(user.id());
         h.setKind(req.kind());
         h.setDescription(description);
+        if (req.requestedTeam() == TeamKind.COMMAND) throw ApiException.badRequest("Choose medics, security, operations or info");
+        TeamKind wanted = req.requestedTeam() != null ? req.requestedTeam() : HelpRequest.defaultTeam(req.kind());
+        h.setRequestedTeam(wanted);
         h.setPriority(switch (req.kind()) {
             case INJURY, UNWELL, LOST_PERSON, UNSAFE -> Priority.HIGH;
-            case ACCESSIBILITY, OTHER -> Priority.MEDIUM;
+            case ACCESSIBILITY, OTHER -> wanted == TeamKind.MEDICAL || wanted == TeamKind.SECURITY ? Priority.HIGH : Priority.MEDIUM;
         });
 
         Zone zone = req.zoneId() == null ? null : zones.find(festivalId, req.zoneId()).orElseThrow(() -> ApiException.badRequest("Unknown zone"));
@@ -95,7 +107,8 @@ public class HelpService {
 
         notifications.notify(user.id(), NotificationKind.HELP_UPDATE, "Help request received",
                 "Our team has your request and will respond as soon as possible. " + EMERGENCY_NOTE, "help", h.getId());
-        realtime.toOps(festivalId, "help.created", toOps(h, Map.of(user.id(), user.name())));
+        realtime.toOps(festivalId, "help.created", toOps(h, Map.of(user.id(), user.name()), tickets.verified(festivalId, List.of(user.id()))));
+        alertTeam(h, zone);
         audit.record(user.id(), "help.create", "help_request", h.getId(), req.kind().name());
         return toMine(h);
     }
@@ -123,8 +136,10 @@ public class HelpService {
                         .thenComparing(h -> -h.getPriority().ordinal())
                         .thenComparing(HelpRequest::getCreatedAt, Comparator.reverseOrder()))
                 .limit(200).toList();
-        Map<UUID, String> names = names(rows.stream().map(HelpRequest::getRequesterId).distinct().toList());
-        return rows.stream().map(h -> toOps(h, names)).toList();
+        List<UUID> requesters = rows.stream().map(HelpRequest::getRequesterId).distinct().toList();
+        Map<UUID, String> names = names(requesters);
+        Set<UUID> verified = tickets.verified(festivalId, requesters);
+        return rows.stream().map(h -> toOps(h, names, verified)).toList();
     }
 
     @Transactional
@@ -186,7 +201,7 @@ public class HelpService {
     }
 
     private HelpDtos.OpsHelpRequest push(HelpRequest h) {
-        HelpDtos.OpsHelpRequest v = toOps(h, names(List.of(h.getRequesterId())));
+        HelpDtos.OpsHelpRequest v = toOps(h, names(List.of(h.getRequesterId())), tickets.verified(h.getFestivalId(), List.of(h.getRequesterId())));
         realtime.toOps(h.getFestivalId(), "help.updated", v);
         return v;
     }
@@ -200,16 +215,33 @@ public class HelpService {
     private HelpDtos.MyHelpRequest toMine(HelpRequest h) {
         return new HelpDtos.MyHelpRequest(h.getId(), h.getFestivalId(), h.getKind(), h.getKind().label(), h.getDescription(),
                 h.getZoneId(), zones.name(h.getFestivalId(), h.getZoneId()), h.isLocationConsent(), h.getStatus(),
-                h.getAssignedTeam() == null ? null : h.getAssignedTeam().getName(), h.getResolutionNote(), h.getCreatedAt(), h.getUpdatedAt());
+                h.getAssignedTeam() == null ? null : h.getAssignedTeam().getName(), h.getResolutionNote(), h.getCreatedAt(), h.getUpdatedAt(),
+                h.getRequestedTeam());
     }
 
-    private HelpDtos.OpsHelpRequest toOps(HelpRequest h, Map<UUID, String> names) {
+    /** Lets the requested team know straight away (staff phones get it in their inbox, live). */
+    private void alertTeam(HelpRequest h, Zone zone) {
+        String where = zone == null ? "" : " · " + zone.getName();
+        String label = switch (h.getRequestedTeam()) {
+            case MEDICAL -> "Medics needed";
+            case SECURITY -> "Security needed";
+            case OPERATIONS -> "Operations needed";
+            default -> "Info team needed";
+        };
+        for (TeamMember m : members.findByFestival(h.getFestivalId())) {
+            if (m.getTeam().getKind() != h.getRequestedTeam() || m.getStatus() == MemberStatus.OFF_DUTY) continue;
+            notifications.notify(m.getUser().getId(), NotificationKind.SYSTEM, label + where,
+                    h.getKind().label() + (h.getDescription() != null ? ": " + Text.truncate(h.getDescription(), 140) : ""), "help", h.getId());
+        }
+    }
+
+    private HelpDtos.OpsHelpRequest toOps(HelpRequest h, Map<UUID, String> names, Set<UUID> verified) {
         return new HelpDtos.OpsHelpRequest(h.getId(), h.getFestivalId(), h.getKind(), h.getKind().label(), h.getDescription(),
                 h.getZoneId(), zones.name(h.getFestivalId(), h.getZoneId()), h.isLocationConsent(), h.getLat(), h.getLng(),
                 h.getStatus(), h.getPriority(), h.getAssignedTeam() == null ? null : h.getAssignedTeam().getId(),
                 h.getAssignedTeam() == null ? null : h.getAssignedTeam().getName(), MemberRef.of(h.getAssignee()),
                 names.getOrDefault(h.getRequesterId(), "Participant"), h.getResolutionNote(), h.isDemoData(),
-                h.getCreatedAt(), h.getUpdatedAt(), h.getResolvedAt());
+                h.getCreatedAt(), h.getUpdatedAt(), h.getResolvedAt(), h.getRequestedTeam(), verified.contains(h.getRequesterId()));
     }
 
     private Map<UUID, String> names(Collection<UUID> ids) {

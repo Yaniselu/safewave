@@ -27,6 +27,8 @@ export class IncidentsPage {
   /** Route param and query param (component input binding). */
   readonly id = input<string>();
   readonly zone = input<string>();
+  /** `?search=` from the top-bar search box. */
+  readonly search = input<string>();
 
   readonly status = signal<ReportStatus | 'ACTIVE' | 'ALL'>('ACTIVE');
   readonly category = signal<ReportCategory | ''>('');
@@ -68,6 +70,15 @@ export class IncidentsPage {
 
   constructor() {
     effect(() => { const z = this.zone(); if (z) untracked(() => this.zoneId.set(z)); });
+    effect(() => {
+      const term = this.search();
+      if (term == null) return;
+      untracked(() => {
+        this.q.set(term);
+        if (this.status() !== 'ALL') this.status.set('ALL');
+        else { const fid = this.store.festivalId(); if (fid) this.load(fid); }
+      });
+    });
     effect(() => {
       this.store.reportsVersion(); this.status(); this.category(); this.zoneId(); this.minPriority();
       const fid = this.store.festivalId();

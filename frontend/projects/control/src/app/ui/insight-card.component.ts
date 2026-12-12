@@ -49,7 +49,7 @@ const KIND_LABEL: Record<InsightView['kind'], string> = { ATTENTION: 'Attention'
     </article>
   `,
   styles: [`
-    .ins { border: 1px solid rgba(167,139,250,.25); border-radius: 14px; padding: 14px; background: linear-gradient(180deg, rgba(167,139,250,.07), rgba(167,139,250,.015)); }
+    .ins { border: 1px solid rgba(167,139,250,.25); border-radius: 18px; padding: 14px; background: linear-gradient(180deg, rgba(167,139,250,.07), rgba(167,139,250,.015)); }
     .ins.sev-HIGH, .ins.sev-CRITICAL { border-color: rgba(255,77,109,.4); background: linear-gradient(180deg, rgba(255,77,109,.09), rgba(167,139,250,.02)); }
     .ins.done { opacity: .62; }
     header { display: flex; align-items: center; gap: 10px; }
@@ -59,7 +59,7 @@ const KIND_LABEL: Record<InsightView['kind'], string> = { ATTENTION: 'Attention'
     .sum { font-size: 13.5px; color: var(--sw-text-2); line-height: 1.5; }
     .lbl { display: block; font: 600 10.5px var(--sw-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sw-text-3); margin: 10px 0 4px; }
     ul { margin: 0; padding-left: 18px; font-size: 13.5px; display: flex; flex-direction: column; gap: 3px; }
-    .ev { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; margin: 12px 0 0; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.2); }
+    .ev { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; margin: 12px 0 0; padding: 10px; border-radius: 14px; background: rgba(0,0,0,.2); }
     .ev dt { color: var(--sw-text-3); } .ev dd { margin: 0; font-family: var(--sw-font-mono); }
     .based q { display: block; font-size: 12.5px; color: var(--sw-text-2); padding: 4px 0 4px 10px; border-left: 2px solid rgba(167,139,250,.4); margin-bottom: 4px; quotes: none; }
     footer { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }

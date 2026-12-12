@@ -1,25 +1,23 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** SAFEWAVE wordmark: a three-line wave that doubles as a signal/pulse glyph. */
+/** SAFEWAVE wordmark: a lime disc with a two-line wave that doubles as a signal/pulse glyph. */
 @Component({
   selector: 'sw-brand',
   template: `
     <svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#0d1a2e" />
-      <path d="M5 13c3.5-4 6.5-4 10 0s6.5 4 10 0" stroke="#2ee6ff" stroke-width="2.6" fill="none" stroke-linecap="round" />
-      <path d="M5 19c3.5-4 6.5-4 10 0s6.5 4 10 0" stroke="#3d7bff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".9" />
-      <circle cx="25.5" cy="9" r="2.4" fill="#ff4d6d" />
+      <circle cx="16" cy="16" r="16" fill="#d6f33c" />
+      <path d="M6.5 13.5c3.2-3.6 6-3.6 9.5 0s6.3 3.6 9.5 0" stroke="#151a02" stroke-width="2.6" fill="none" stroke-linecap="round" />
+      <path d="M6.5 19.5c3.2-3.6 6-3.6 9.5 0s6.3 3.6 9.5 0" stroke="#151a02" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".55" />
     </svg>
     @if (label()) {
-      <span class="wm">SAFE<span>WAVE</span></span>
-      @if (sub()) { <span class="sub">{{ sub() }}</span> }
+      <span class="wm label">SafeWave</span>
+      @if (sub()) { <span class="sub label">{{ sub() }}</span> }
     }
   `,
   styles: [`
-    :host { display: inline-flex; align-items: center; gap: 9px; }
-    .wm { font: 800 17px/1 var(--sw-font-display); letter-spacing: 0.04em; }
-    .wm span { color: var(--sw-cyan); }
-    .sub { font: 600 10px/1 var(--sw-font-mono); letter-spacing: 0.16em; color: var(--sw-text-3); border-left: 1px solid var(--sw-line-strong); padding-left: 9px; }
+    :host { display: inline-flex; align-items: center; gap: 10px; }
+    .wm { font: 620 19px/1 var(--sw-font-display); letter-spacing: -0.02em; color: var(--sw-text); }
+    .sub { font: 520 11px/1 var(--sw-font); color: var(--sw-text-3); border-left: 1px solid var(--sw-line-strong); padding-left: 10px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

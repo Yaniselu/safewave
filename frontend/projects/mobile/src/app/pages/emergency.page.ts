@@ -44,7 +44,7 @@ import { FestivalStore } from '../core/festival.store';
     .info { padding: 16px; } .info h2 { font-size: 15px; margin-bottom: 6px; } .info p { color: var(--sw-text-2); font-size: 14px; }
     .h { font-size: 16px; margin-top: 10px; }
     .pt { display: flex; gap: 12px; align-items: center; padding: 12px; } .pt div { display: flex; flex-direction: column; } .pt small { font-size: 12.5px; }
-    .ic { width: 38px; height: 38px; border-radius: 12px; background: var(--sw-surface-2); display: grid; place-items: center; flex: none; }
+    .ic { width: 38px; height: 38px; border-radius: 50%; background: var(--sw-surface-2); display: grid; place-items: center; flex: none; }
     .tips { margin: 0; padding-left: 20px; color: var(--sw-text-2); font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,

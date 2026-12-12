@@ -37,7 +37,7 @@ import { FestivalStore } from '../core/festival.store';
     .title { font-size: 28px; margin: 6px 0 18px; }
     .fest { width: 100%; text-align: left; padding: 18px; display: flex; flex-direction: column; gap: 6px; position: relative; cursor: pointer; margin-bottom: 12px; }
     .fest h2 { font-size: 21px; } .fest p { display: flex; gap: 6px; align-items: center; } .small { font-size: 12.5px; }
-    .go { position: absolute; right: 16px; bottom: 16px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--sw-accent); color: var(--sw-accent-ink); }
+    .go { position: absolute; right: 16px; bottom: 16px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--sw-accent); color: var(--sw-accent-ink); }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -66,7 +66,9 @@ export class FestivalsPage implements OnInit {
     try {
       this.auth.setUser(await firstValueFrom(this.api.selectFestival(f.id)));
       this.store.reset();
-      await this.router.navigateByUrl('/home', { replaceUrl: true });
+      // First time at this festival: offer to verify the ticket (skippable).
+      const verified = await firstValueFrom(this.api.myTickets()).then((t) => t.some((x) => x.festivalId === f.id)).catch(() => true);
+      await this.router.navigateByUrl(verified || f.status === 'ENDED' ? '/home' : '/ticket?first=1', { replaceUrl: true });
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {

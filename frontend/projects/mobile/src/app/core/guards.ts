@@ -17,3 +17,9 @@ export const festivalGuard: CanActivateFn = () => {
   if (!auth.isLoggedIn()) return inject(Router).parseUrl('/welcome');
   return auth.user()?.selectedFestivalId ? true : inject(Router).parseUrl('/festivals');
 };
+
+/** Field tasks are for festival staff. */
+export const staffGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.hasRole('STAFF', 'MANAGER', 'ADMIN') ? true : inject(Router).parseUrl('/home');
+};

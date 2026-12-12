@@ -91,16 +91,16 @@ const NEXT_STEP: Record<string, { status: string; label: string } | null> = {
   `,
   styles: [`
     .teams { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
-    .mine { margin-bottom: 16px; border-color: rgba(46,230,255,.3); }
+    .mine { margin-bottom: 16px; border-color: rgba(214, 243, 60, .3); }
     .asg { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--sw-line); font-size: 13.5px; }
     .grow { flex: 1; }
     .temp { display: flex; gap: 14px; align-items: flex-start; padding: 16px; margin-bottom: 16px; border-color: rgba(255,201,61,.4); background: rgba(255,201,61,.06); }
-    .temp p { font-size: 13px; color: var(--sw-text-2); margin: 4px 0 8px; } .temp code { font-size: 16px; padding: 4px 10px; border-radius: 8px; background: rgba(0,0,0,.35); user-select: all; }
+    .temp p { font-size: 13px; color: var(--sw-text-2); margin: 4px 0 8px; } .temp code { font-size: 16px; padding: 4px 10px; border-radius: 12px; background: rgba(0,0,0,.35); user-select: all; }
     .temp div { flex: 1; }
-    .ti { width: 28px; height: 28px; border-radius: 8px; display: inline-grid; place-items: center; background: var(--sw-surface-3); color: var(--sw-cyan); }
+    .ti { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--sw-surface-3); color: var(--sw-cyan); }
     ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
     li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--sw-line); }
-    .av { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; background: var(--sw-surface-3); position: relative; flex: none; }
+    .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--sw-surface-3); position: relative; flex: none; }
     .av::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--sw-surface); background: var(--sw-text-3); }
     .av.s-AVAILABLE::after { background: var(--sw-green); } .av.s-BUSY::after { background: var(--sw-yellow); }
     .who { flex: 1; min-width: 0; display: flex; flex-direction: column; } .who b { font-size: 13.5px; display: flex; gap: 6px; align-items: center; } .who small { font-size: 12px; }

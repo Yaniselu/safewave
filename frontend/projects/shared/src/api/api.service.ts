@@ -34,7 +34,7 @@ export class ApiService {
   }
   myReports() { return this.http.get<M.MyReport[]>('/api/me/reports'); }
   myReport(id: string) { return this.http.get<M.MyReport>(`/api/me/reports/${id}`); }
-  createHelp(festivalId: string, body: { kind: M.HelpKind; description?: string; zoneId?: string | null; shareLocation: boolean; lat?: number | null; lng?: number | null }) {
+  createHelp(festivalId: string, body: { kind: M.HelpKind; description?: string; zoneId?: string | null; shareLocation: boolean; lat?: number | null; lng?: number | null; requestedTeam?: M.RequestedTeam | null }) {
     return this.http.post<M.MyHelpRequest>(`/api/festivals/${festivalId}/help`, body);
   }
   myHelp() { return this.http.get<M.MyHelpRequest[]>('/api/me/help'); }
@@ -86,6 +86,12 @@ export class ApiService {
   }
   updateMember(id: string, body: { status?: M.MemberStatus; title?: string }) { return this.http.patch<M.MemberView>(`/api/ops/members/${id}`, body); }
   removeMember(id: string) { return this.http.delete<void>(`/api/ops/members/${id}`); }
+  myTasks() { return this.http.get<M.StaffTask[]>('/api/ops/me/tasks'); }
+  resolveTask(id: string, note: string | null) { return this.http.post<M.StaffTask>(`/api/ops/me/tasks/${id}/resolve`, { note }); }
+  verifyTicket(festivalId: string, code: string) { return this.http.post<M.TicketView>(`/api/festivals/${festivalId}/tickets/verify`, { code }); }
+  myTickets() { return this.http.get<M.TicketView[]>('/api/me/tickets'); }
+  ticketStats(fid: string) { return this.http.get<M.TicketStats>(`/api/ops/festivals/${fid}/tickets/stats`); }
+  importTickets(fid: string, codes: string[], ticketType: string | null) { return this.http.post<{ imported: number; skipped: number }>(`/api/ops/festivals/${fid}/tickets`, { codes, ticketType }); }
   myAssignments() { return this.http.get<M.AssignmentView[]>('/api/ops/me/assignments'); }
   updateIntervention(id: string, status: string) { return this.http.patch<M.AssignmentView>(`/api/ops/interventions/${id}`, { status }); }
   aiStatus() { return this.http.get<M.AiStatus>('/api/ops/ai/status'); }

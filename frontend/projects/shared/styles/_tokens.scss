@@ -1,41 +1,62 @@
-// SAFEWAVE design tokens. Dark "night operations" palette, electric cyan signal,
-// semantic crowd colours that read on a map at a glance.
+// SAFEWAVE design tokens: frosted glass over a defocused night-festival backdrop, one lime signal
+// colour for "active / primary", and semantic crowd colours that still read on a map at a glance.
 :root {
-  --sw-bg: #05080f;
-  --sw-bg-2: #080d18;
-  --sw-surface: #0c1322;
-  --sw-surface-2: #111a2d;
-  --sw-surface-3: #17223a;
-  --sw-line: rgba(148, 170, 210, 0.12);
-  --sw-line-strong: rgba(148, 170, 210, 0.22);
-  --sw-text: #e8eefb;
-  --sw-text-2: #a3b1cc;
-  --sw-text-3: #6b7a98;
+  // Neutral, slightly warm night greys (no blue cast: the glass takes its colour from the backdrop).
+  --sw-bg: #0c0c0d;
+  --sw-bg-2: rgba(255, 255, 255, 0.05);
+  // Opaque surface for things that must not show what is behind them (menus, sheets, map controls).
+  --sw-solid: #1a1b1d;
+  --sw-solid-2: #232427;
 
-  --sw-cyan: #2ee6ff;
-  --sw-blue: #3d7bff;
-  --sw-accent: var(--sw-cyan);
-  --sw-accent-ink: #00141a;
-  --sw-glow: 0 0 0 1px rgba(46, 230, 255, 0.35), 0 8px 32px -8px rgba(46, 230, 255, 0.35);
+  // Glass layers. 1 = card, 2 = card inside a card, 3 = hover / pressed / track.
+  --sw-surface: rgba(255, 255, 255, 0.07);
+  --sw-surface-2: rgba(255, 255, 255, 0.1);
+  --sw-surface-3: rgba(255, 255, 255, 0.15);
+  --sw-glass-blur: blur(28px) saturate(150%);
 
+  --sw-line: rgba(255, 255, 255, 0.1);
+  --sw-line-strong: rgba(255, 255, 255, 0.18);
+  --sw-text: #f3f4ef;
+  --sw-text-2: rgba(243, 244, 239, 0.7);
+  --sw-text-3: rgba(243, 244, 239, 0.46);
+
+  // The one accent: lime. Used for the active nav item, primary actions, the main chart series.
+  --sw-lime: #d6f33c;
+  --sw-lime-2: #e6ff6a;
+  --sw-lime-rgb: 214, 243, 60;
+  --sw-accent: var(--sw-lime);
+  --sw-accent-ink: #151a02;
+  --sw-glow: 0 0 0 1px rgba(214, 243, 60, 0.35), 0 10px 30px -10px rgba(214, 243, 60, 0.55);
+  // Kept for older references; it now resolves to the accent.
+  --sw-cyan: var(--sw-lime);
+  --sw-blue: #8fb3ff;
+
+  // Light pill (active segment, chart tooltip): white with dark ink.
+  --sw-pill: #f3f4ef;
+  --sw-pill-ink: #111214;
+
+  // Semantic colours (crowd level, priority): the same hues as the map heat layer.
   --sw-green: #2fe09b;
   --sw-yellow: #ffc93d;
   --sw-orange: #ff8a3d;
   --sw-red: #ff4d6d;
   --sw-violet: #a78bfa;
+  --sw-coral: #ee8a8a;
 
   --sw-low: var(--sw-green);
   --sw-medium: var(--sw-yellow);
   --sw-high: var(--sw-red);
 
-  --sw-radius-s: 8px;
-  --sw-radius: 14px;
-  --sw-radius-l: 22px;
+  --sw-radius-s: 12px;
+  --sw-radius: 22px;
+  --sw-radius-l: 28px;
+  --sw-radius-pill: 999px;
 
-  --sw-font-display: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
+  --sw-font-display: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sw-font: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --sw-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --sw-font-mono: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sw-font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
 
   --sw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --sw-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.8);
+  --sw-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 60px -32px rgba(0, 0, 0, 0.75);
 }

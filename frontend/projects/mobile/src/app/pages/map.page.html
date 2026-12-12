@@ -1,7 +1,7 @@
 <div class="screen">
   @if (store.bundle(); as b) {
     <sw-festival-map [bundle]="b" [crowd]="store.crowd()" [attention]="store.attention()" [selectedZoneId]="selectedZone()?.id ?? null"
-      [showHeat]="showHeat()" [showVenues]="showVenues()" [userLocation]="location.position()"
+      [showHeat]="showHeat()" [showVenues]="showVenues()" [userLocation]="location.position()" [pins]="target()"
       (zoneSelected)="selectZone($event)" (venueSelected)="selectVenue($event)" />
   } @else {
     <div class="loading"><div class="skeleton" style="width:100%;height:100%;border-radius:0"></div></div>

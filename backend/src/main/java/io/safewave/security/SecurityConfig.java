@@ -66,7 +66,7 @@ public class SecurityConfig {
                 .requestCache(c -> c.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
-                                "/api/auth/logout", "/api/auth/demo", "/api/auth/demo-login").permitAll()
+                                "/api/auth/logout", "/api/auth/demo", "/api/auth/demo-login", "/api/auth/providers", "/api/auth/oauth/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/festivals").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // Authenticated at the STOMP CONNECT frame (see StompAuthInterceptor).

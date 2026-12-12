@@ -30,15 +30,21 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 ## Features
 
 **Participant (mobile, Angular + Ionic)**
-- Detailed festival map (MapLibre GL): stages, gates, medical points, water, toilets and exits. A live crowd **heatmap** runs green → yellow → red with 3D extruded zones.
+- Realistic **3D festival map in three.js**: coloured town (OpenStreetMap buildings, roads, trees, sea), animated stages with LED walls and light beams, a moving crowd and a live heatmap green → yellow → red. Respects reduced motion and pauses when hidden.
 - Report an issue: category, zone (pin on the map or GPS), description, photo. The photo is re-encoded on the server and its EXIF/GPS data is stripped.
-- Help request with precise location and a status timeline. **Not a replacement for 112.** An Emergency screen with 112 instructions is always one tap away.
+- Help request in 3 steps: **choose who to call** (medics, security, festival staff, info team), say what's happening with a short description and quick phrases, share location. The chosen team is notified directly. **Not a replacement for 112.**
+- **Ticket verification**: link the ticket code to the account (one ticket, one account, stored only as a hash). Verified holders get a festival pass card; staff see a "ticket" badge on their help requests.
+- **Personal festival guide** on the home screen: shortest entrance queue, packed zones with an alternative, day-of-festival tips, one-tap "nearest water / toilets / medics / info".
+- **Staff mode** (staff accounts): a *Tasks* tab with their assignments, one tap for "On my way" → "On site" → "Resolved" with a note the participant sees, duty status, and open requests for their team they can take.
+- Sign in with Apple / Continue with Google buttons (need the native shell, see [docs/APP-STORE.md](docs/APP-STORE.md)), in-app account deletion, privacy policy and terms.
 - Official alerts and personal notifications delivered live; an inbox; lost & found; event feedback.
 
 **Organizer (control, Angular)**
 - Overview: KPIs, live map with incident pins, zone density list, AI briefing, live activity feed, crowd-risk forecast.
 - Incidents: filters, AI triage, priority, assignment, internal notes, public updates, related reports, full timeline.
-- Help queue, alerts with an AI-drafted message and a phone preview, teams and members, analytics charts, lost & found matching, and a natural-language **AI assistant** grounded in live festival data.
+- Help queue showing **which team the participant asked for** (pre-selected when dispatching) and whether they hold a verified ticket; alerts with an AI-drafted message and a phone preview, teams and members, lost & found matching, and a natural-language **AI assistant** grounded in live festival data.
+- Analytics with an **organizer row**: ticket holders in the app (and ticket-code import), who participants call, help response time, requests waiting over 10 minutes, staff on duty.
+- Responsive down to phones (the sidebar becomes a bottom bar).
 - Simulation panel (managers only), clearly labelled **SIMULATED**, for crowd-surge demos.
 
 **AI (backend)**
@@ -92,6 +98,8 @@ All demo accounts have one-tap login on the welcome/login screens.
 | Operations manager | `elena.ops@demo.safewave.app` | `ControlRoom2026!` |
 | Medical staff | `mihai.medic@demo.safewave.app` | `ControlRoom2026!` |
 
+Staff accounts (Mihai) also get the *Tasks* tab in the mobile app. Demo ticket codes: `SW26-DEMO-0001` … `SW26-DEMO-0200` (1–20 are VIP).
+
 Turn them off for a real event with `SAFEWAVE_DEMO=false`. The admin password is random and printed once in the logs, unless you set `SAFEWAVE_ADMIN_PASSWORD`.
 
 ### Environment variables (all server-side)
@@ -106,6 +114,8 @@ Turn them off for a real event with `SAFEWAVE_DEMO=false`. The admin password is
 | `SAFEWAVE_AI_MODEL` | `claude-opus-5-5` | Claude model |
 | `SAFEWAVE_DEMO` / `SAFEWAVE_SIMULATOR` | `true` | Demo accounts and reset / crowd simulator |
 | `SAFEWAVE_ADMIN_PASSWORD` | random | Fixed admin password |
+| `SAFEWAVE_GOOGLE_CLIENT_IDS` | empty | Comma-separated Google OAuth client ids accepted for "Continue with Google" |
+| `SAFEWAVE_APPLE_CLIENT_IDS` | empty | Comma-separated Apple bundle / Services ids accepted for "Sign in with Apple" |
 
 **No secret is ever shipped to the browser.** The frontends hold no API keys. Claude is called only from the backend.
 
@@ -132,7 +142,7 @@ backend/                 Spring Boot 4 (Java 21) modular monolith
     team, lostfound, feedback, notification, dashboard, files, demo, festival, user
   src/main/resources/db/migration   Flyway schema
 frontend/                Angular 22 workspace
-  projects/shared        design system, API client, auth, realtime, map (MapLibre)
+  projects/shared        design system, API client, auth, realtime, 3D map (three.js)
   projects/mobile        SAFEWAVE Mobile (Ionic)
   projects/control       SAFEWAVE Control
 e2e/                     Playwright demo flow + API/authz checks
@@ -145,13 +155,14 @@ Dockerfile, docker-compose.yml, .env.example
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components, data model, real-time events, AI pipeline
 - [SECURITY.md](SECURITY.md): threat model and controls
-- [docs/DECISIONS.md](docs/DECISIONS.md): why REST, PostgreSQL, STOMP, a monolith, Angular/Ionic, MapLibre
+- [docs/DECISIONS.md](docs/DECISIONS.md): why REST, PostgreSQL, STOMP, a monolith, Angular/Ionic, three.js
+- [docs/APP-STORE.md](docs/APP-STORE.md): what is ready for the App Store and what is left (native shell, real Apple/Google sign-in)
 - [docs/JURY-QA.ro.md](docs/JURY-QA.ro.md): likely jury questions with answers (Romanian)
 - [docs/PITCH.md](docs/PITCH.md): pitch script and live demo run sheet
 
 ## Main dependencies
 
 Backend: Spring Boot 4.2 (Web, Security, OAuth2 Resource Server for JWT, Data JPA, WebSocket, Validation, Actuator), Flyway, PostgreSQL driver, Lombok, `anthropic-java`.
-Frontend: Angular 22 (zoneless, signals), Ionic 9, MapLibre GL 6, `@stomp/stompjs`, Lucide icons, Fontsource fonts (self-hosted, so no third-party font CDN).
+Frontend: Angular 22 (zoneless, signals), Ionic 9, three.js, `@stomp/stompjs`, Lucide icons, Fontsource fonts (self-hosted, so no third-party font CDN).
 
 *Festival data (Costinești Summer Fest 2026), crowd densities and seeded incidents are simulated for the demo and labelled as such in the UI.*

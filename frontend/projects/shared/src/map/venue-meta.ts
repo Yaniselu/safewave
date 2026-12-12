@@ -3,7 +3,7 @@ import { VenueKind } from '../api/models';
 export const VENUE_META: Record<VenueKind, { icon: string; label: string; color: string }> = {
   STAGE: { icon: 'music', label: 'Stage', color: '#a78bfa' },
   MEDICAL: { icon: 'heart-pulse', label: 'Medical', color: '#ff4d6d' },
-  INFO: { icon: 'info', label: 'Info point', color: '#2ee6ff' },
+  INFO: { icon: 'info', label: 'Info point', color: '#d6f33c' },
   WATER: { icon: 'droplets', label: 'Water refill', color: '#3d9bff' },
   TOILET: { icon: 'toilet', label: 'Toilets', color: '#94a3b8' },
   FOOD: { icon: 'utensils', label: 'Food', color: '#ffb23d' },

@@ -55,18 +55,12 @@
                 "glob": "**/*",
                 "input": "projects/shared/assets",
                 "output": "assets"
-              },
-              {
-                "glob": "maplibre-gl-worker.mjs",
-                "input": "node_modules/maplibre-gl/dist",
-                "output": "assets/maplibre"
               }
             ],
             "styles": [
               "node_modules/@fontsource-variable/geist/index.css",
-              "node_modules/@fontsource-variable/bricolage-grotesque/index.css",
+              "node_modules/@fontsource-variable/bricolage-grotesque/standard.css",
               "node_modules/@fontsource-variable/jetbrains-mono/index.css",
-              "node_modules/maplibre-gl/dist/maplibre-gl.css",
               "projects/mobile/src/styles.scss"
             ],
             "outputPath": {
@@ -177,18 +171,12 @@
                 "glob": "**/*",
                 "input": "projects/shared/assets",
                 "output": "assets"
-              },
-              {
-                "glob": "maplibre-gl-worker.mjs",
-                "input": "node_modules/maplibre-gl/dist",
-                "output": "assets/maplibre"
               }
             ],
             "styles": [
               "node_modules/@fontsource-variable/geist/index.css",
               "node_modules/@fontsource-variable/bricolage-grotesque/index.css",
               "node_modules/@fontsource-variable/jetbrains-mono/index.css",
-              "node_modules/maplibre-gl/dist/maplibre-gl.css",
               "projects/control/src/styles.scss"
             ],
             "outputPath": {

@@ -96,6 +96,61 @@ public class AuthService {
         return completeLogin(user, app);
     }
 
+    /** Signs in (or signs up) with an identity already verified by Apple or Google. Participants only. */
+    @Transactional
+    public Session socialLogin(SocialIdentity id, String displayName, ClientApp app) {
+        if (app != ClientApp.MOBILE) throw ApiException.forbidden();
+        User user = users.findByOauthProviderAndOauthSubject(id.provider(), id.subject()).orElse(null);
+        if (user == null && id.email() != null && id.emailVerified()) {
+            user = users.findByEmail(normalizeEmail(id.email())).filter(u -> u.getRole() == Role.PARTICIPANT).orElse(null);
+            if (user != null) {
+                user.setOauthProvider(id.provider());
+                user.setOauthSubject(id.subject());
+                audit.record(user.getId(), "USER_LINKED_" + id.provider(), "user", user.getId(), null);
+            }
+        }
+        if (user == null) {
+            String email = id.email() != null && id.emailVerified() ? normalizeEmail(id.email())
+                    : id.provider().toLowerCase(Locale.ROOT) + "-" + Integer.toHexString(id.subject().hashCode()) + "@users.safewave.app";
+            if (users.existsByEmail(email)) {
+                throw new ApiException(HttpStatus.CONFLICT, "email_taken", "An account with this email already exists. Sign in with your password.");
+            }
+            String name = Text.cleanLine(displayName);
+            if (name == null) name = id.email() != null ? id.email().split("@")[0] : "Festival guest";
+            user = new User();
+            user.setEmail(email);
+            byte[] secret = new byte[32];
+            RANDOM.nextBytes(secret);
+            user.setPasswordHash(encoder.encode(Base64.getEncoder().encodeToString(secret))); // unusable: no password sign-in
+            user.setDisplayName(Text.truncate(name, 80));
+            user.setRole(Role.PARTICIPANT);
+            user.setOauthProvider(id.provider());
+            user.setOauthSubject(id.subject());
+            users.save(user);
+            audit.record(user.getId(), "USER_REGISTERED_" + id.provider(), "user", user.getId(), null);
+        }
+        return completeLogin(user, app);
+    }
+
+    public record SocialIdentity(String provider, String subject, String email, boolean emailVerified) {}
+
+    /**
+     * Deletes the caller's account and everything tied to it (reports, help requests, photos,
+     * notifications, tickets are unlinked). Required by the App Store for apps with sign-up.
+     */
+    @Transactional
+    public void deleteAccount(java.util.UUID userId, boolean demoMode) {
+        User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Account"));
+        if (user.getRole() == Role.ADMIN) {
+            throw new ApiException(HttpStatus.CONFLICT, "admin_account", "Admin accounts are removed by another admin.");
+        }
+        if (demoMode && user.getEmail().endsWith("@demo.safewave.app")) {
+            throw new ApiException(HttpStatus.CONFLICT, "demo_account", "Demo accounts can't be deleted. Create your own account to try this.");
+        }
+        audit.record(null, "USER_DELETED", "user", user.getId(), user.getRole().name());
+        users.delete(user);
+    }
+
     @Transactional
     public Session completeLogin(User user, ClientApp app) {
         if (app == ClientApp.CONTROL && !user.getRole().isOrganizer()) {

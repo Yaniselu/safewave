@@ -13,7 +13,21 @@ import java.util.UUID;
 public class TeamController {
     private final TeamService service;
 
-    public TeamController(TeamService service) { this.service = service; }
+    private final StaffTaskService tasks;
+
+    public TeamController(TeamService service, StaffTaskService tasks) {
+        this.service = service;
+        this.tasks = tasks;
+    }
+
+    /** Staff phone view: my active assignments with what, where and who. */
+    @GetMapping("/me/tasks")
+    public List<StaffTaskService.TaskView> myTasks(AuthUser user) { return tasks.mine(user); }
+
+    @PostMapping("/me/tasks/{id}/resolve")
+    public StaffTaskService.TaskView resolveTask(AuthUser user, @PathVariable UUID id, @Valid @RequestBody StaffTaskService.ResolveRequest req) {
+        return tasks.resolve(user, id, req.note());
+    }
 
     @GetMapping("/festivals/{festivalId}/teams")
     public List<TeamService.TeamView> list(AuthUser user, @PathVariable UUID festivalId) {

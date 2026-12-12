@@ -15,3 +15,4 @@ export * from './ui/toast.service';
 export * from './ui/format';
 export * from './ui/media';
 export * from './ui/brand.component';
+export * from './ui/reveal.directive';

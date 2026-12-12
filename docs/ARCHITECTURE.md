@@ -85,7 +85,7 @@ on demand    ─► zone summary · alert draft · briefing · assistant (ground
 
 Angular 22 workspace with three projects:
 
-- `shared`: design tokens, API client (`HttpClient` + interceptor that attaches the in-memory access token and refreshes on 401), auth store, STOMP client, toasts, and the MapLibre festival map in a secondary entry point `@sw/shared/map`, which keeps the map out of the main bundle.
+- `shared`: design tokens, API client (`HttpClient` + interceptor that attaches the in-memory access token and refreshes on 401), auth store, STOMP client, toasts, and the three.js 3D festival map in a secondary entry point `@sw/shared/map`, which keeps three.js out of the main bundle (only pages that show a map load it).
 - `mobile`: Ionic tabs (Home, Map, Inbox, Profile) and flows for report, help, emergency, lost & found and feedback.
 - `control`: sidebar shell with route guards (`organizerGuard`) and a signal-based `OpsStore` fed by REST and realtime.
 

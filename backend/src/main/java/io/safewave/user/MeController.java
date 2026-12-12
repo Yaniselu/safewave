@@ -1,5 +1,12 @@
 package io.safewave.user;
 
+import java.time.Duration;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.HttpHeaders;
+import io.safewave.security.SecurityProperties;
+import io.safewave.demo.DemoProperties;
+import io.safewave.auth.ClientApp;
 import io.safewave.auth.AuthDtos;
 import io.safewave.auth.AuthService;
 import io.safewave.common.ApiException;
@@ -30,9 +37,13 @@ public class MeController {
     private final ImageService images;
     private final RateLimiter limiter;
     private final AuditService audit;
+    private final DemoProperties demo;
+    private final SecurityProperties props;
 
     public MeController(UserRepository users, FestivalRepository festivals, AuthService auth, ImageService images,
-                        RateLimiter limiter, AuditService audit) {
+                        RateLimiter limiter, AuditService audit, DemoProperties demo, SecurityProperties props) {
+        this.demo = demo;
+        this.props = props;
         this.users = users;
         this.festivals = festivals;
         this.auth = auth;
@@ -43,6 +54,22 @@ public class MeController {
 
     public record UpdateProfile(@NotBlank @Size(min = 2, max = 60) String displayName) {}
     public record SelectFestival(@NotNull UUID festivalId) {}
+
+    /**
+     * Deletes the caller's account and its data (App Store guideline 5.1.1(v)). Also clears both
+     * refresh cookies, so no session survives.
+     */
+    @DeleteMapping
+    public ResponseEntity<Void> delete(AuthUser me) {
+        limiter.require("delete:" + me.id(), 3, 3);
+        auth.deleteAccount(me.id(), demo.enabled());
+        ResponseEntity.HeadersBuilder<?> res = ResponseEntity.noContent();
+        for (ClientApp app : ClientApp.values()) {
+            res.header(HttpHeaders.SET_COOKIE, ResponseCookie.from(app.cookieName(), "").httpOnly(true).secure(props.secureCookies())
+                    .sameSite("Strict").path("/api/auth").maxAge(Duration.ZERO).build().toString());
+        }
+        return res.build();
+    }
 
     @GetMapping
     @Transactional(readOnly = true)

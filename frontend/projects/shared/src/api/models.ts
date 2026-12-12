@@ -70,11 +70,24 @@ export interface OpsReportDetail { report: OpsReport; events: EventView[]; simil
 export interface MyHelpRequest {
   id: string; festivalId: string; kind: HelpKind; kindLabel: string; description: string | null; zoneId: string | null;
   zoneName: string | null; locationShared: boolean; status: HelpStatus; assignedTeam: string | null;
-  resolutionNote: string | null; createdAt: string; updatedAt: string;
+  resolutionNote: string | null; createdAt: string; updatedAt: string; requestedTeam: RequestedTeam | null;
 }
 export interface OpsHelpRequest extends MyHelpRequest {
   lat: number | null; lng: number | null; priority: Priority; assignedTeamId: string | null; assignee: MemberRef | null;
-  requesterName: string; demoData: boolean; resolvedAt: string | null;
+  requesterName: string; demoData: boolean; resolvedAt: string | null; requesterVerified: boolean;
+}
+/** Who a participant asks to come (never the command team). */
+export type RequestedTeam = 'MEDICAL' | 'SECURITY' | 'OPERATIONS' | 'INFO';
+export const REQUESTED_TEAM_LABEL: Record<RequestedTeam, string> = { MEDICAL: 'Medics', SECURITY: 'Security', OPERATIONS: 'Festival staff', INFO: 'Info team' };
+
+export interface TicketView { festivalId: string; festivalName: string; ticketType: string; verifiedAt: string; }
+export interface TicketStats { total: number; verified: number; }
+export interface SocialProviders { google: boolean; apple: boolean; }
+export type InterventionStatus = 'ASSIGNED' | 'EN_ROUTE' | 'ON_SITE' | 'COMPLETED' | 'CANCELLED';
+export interface StaffTask {
+  id: string; status: InterventionStatus; assignedAt: string; type: 'report' | 'help'; refId: string; title: string;
+  detail: string | null; zoneName: string | null; lat: number | null; lng: number | null; priority: Priority;
+  personName: string | null; createdAt: string; requestedTeam: RequestedTeam | null;
 }
 
 export interface AlertView {
@@ -130,6 +143,11 @@ export interface Analytics {
   zoneRanking: { zoneId: string; name: string; reports: number }[];
   teams: { teamId: string; team: string; kind: TeamKind; members: number; busy: number; available: number; offDuty: number; completedLast24h: number }[];
   ai: { analyzed: number; fallback: number; agreed: number; reclassified: number; duplicates: number; insightsLast24h: number; avgConfidence: number | null };
+  organizer?: OrganizerStats;
+}
+export interface OrganizerStats {
+  ticketsTotal: number; ticketsVerified: number; helpByTeam: Record<string, number>; helpResolved: number;
+  avgHelpResolutionMin: number | null; helpWaitingOver10Min: number; helpFromVerified: number;
 }
 export interface LostFoundItem {
   id: string; kind: 'LOST' | 'FOUND'; title: string; description: string | null; zoneId: string | null; zoneName: string | null;
