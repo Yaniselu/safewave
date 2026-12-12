@@ -18,14 +18,11 @@ this is what is done and what is still needed.
 
 ## Still to do before submitting
 
-1. **Native shell (Capacitor).** In `frontend/`:
-   ```bash
-   npm i @capacitor/core @capacitor/ios @capacitor/geolocation @capacitor/haptics
-   npm i -D @capacitor/cli
-   npx cap init SAFEWAVE app.safewave.festival --web-dir dist/mobile
-   npx ng build mobile && npx cap add ios && npx cap open ios
-   ```
-   Set `server.url` (or a proxy) so `/api` reaches your backend over HTTPS.
+1. **Native shell (Capacitor).** Done: `frontend/ios` (Capacitor 8, Swift Package Manager) with the
+   app icon, launch screen and the Info.plist usage strings. See [IOS.md](IOS.md) to run it.
+   For the store, point it at the HTTPS server (`SAFEWAVE_SERVER_URL=https://… npm run ios:sync`) or
+   bundle the web app and call the API by absolute URL; add `@capacitor/geolocation` and
+   `@capacitor/haptics` for native location and haptics.
 2. **Real Apple / Google sign-in.** Add a native plugin (for example `@capacitor-community/apple-sign-in` and
    `@codetrix-studio/capacitor-google-auth`) and expose it to the web app as:
    ```ts
@@ -38,7 +35,7 @@ this is what is done and what is still needed.
    with Apple's and Google's public keys (`SocialLoginService`).
    **Until this is done the two buttons only show "not available yet". Apple rejects apps with
    buttons that don't work (guideline 2.1), so finish this step or hide the buttons before submitting.**
-3. **Info.plist usage strings**:
+3. **Info.plist usage strings** (already in `frontend/ios/App/App/Info.plist`; adjust the wording if needed):
    - `NSLocationWhenInUseUsageDescription`: "SAFEWAVE uses your location only when you ask for help or tap 'locate me', so staff can find you."
    - `NSCameraUsageDescription` / `NSPhotoLibraryUsageDescription`: "Add a photo to a report or to your profile."
 4. **App icon and launch screen** (1024×1024 icon, no transparency).

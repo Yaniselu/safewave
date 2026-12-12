@@ -40,6 +40,31 @@
       </article>
     }
 
+    <!-- Navigation first: where do you want to go? -->
+    <a class="where panel rise" style="--d: 2" routerLink="/map" [queryParams]="{ nav: 1 }">
+      <span class="wi"><sw-icon name="search" [size]="18" /></span>
+      <span class="wt"><b>Where to?</b><small>Shortest walking route, around the crowds</small></span>
+      <sw-icon name="navigation" [size]="18" class="r" />
+    </a>
+    <div class="go">
+      @for (g of goTo; track g.key; let i = $index) {
+        <a class="find" routerLink="/map" [queryParams]="{ go: g.key }" [style.--d]="i"><sw-icon [name]="g.icon" [size]="18" /><small>{{ g.label }}</small></a>
+      }
+    </div>
+
+    <!-- Velo AI -->
+    <section class="panel velo">
+      <div class="sh">
+        <span class="ico lime"><sw-icon name="sparkles" [size]="16" /></span>
+        <b>Ask Velo AI</b>
+        <a class="rb sm" routerLink="/velo" aria-label="Open Velo AI"><sw-icon name="arrow-up-right" [size]="16" /></a>
+      </div>
+      <p class="muted">Your festival assistant. Ask where to go, what's less crowded or what to do if you lose something.</p>
+      <div class="asks">
+        @for (q of asks(); track q) { <a class="ask" routerLink="/velo" [queryParams]="{ q }">{{ q }}</a> }
+      </div>
+    </section>
+
     <!-- On site now: big number + two inner panes -->
     <section class="panel stat">
       <div class="sh">
@@ -66,23 +91,6 @@
       </div>
     </section>
 
-    <!-- Live map card -->
-    <a class="panel mapcard" routerLink="/map" aria-label="Open the live map">
-      <div class="mh">
-        <span class="ico"><sw-icon name="map" [size]="16" /></span>
-        <b>Live crowd map</b>
-        <span class="open">Open <sw-icon name="arrow-up-right" [size]="14" /></span>
-      </div>
-      <div class="mapbox">
-        @if (store.bundle(); as b) {
-          <sw-festival-map [bundle]="b" [crowd]="store.crowd()" [attention]="store.attention()" [compact]="true" [interactive]="false" [showVenues]="false" [pitch]="48" />
-        } @else {
-          <div class="skeleton fill"></div>
-        }
-        <div class="legend glass"><sw-crowd-legend /></div>
-      </div>
-    </a>
-
     <!-- Quick actions: glass tiles with round icons -->
     <div class="actions">
       <a routerLink="/report" class="act panel"><span class="ico lime"><sw-icon name="triangle-alert" [size]="17" /></span><b>Report issue</b><small>Crowd, queue, broken…</small></a>
@@ -90,38 +98,6 @@
       <a routerLink="/lost-found" class="act panel"><span class="ico"><sw-icon name="package-search" [size]="17" /></span><b>Lost & found</b><small>Report or search</small></a>
       <a routerLink="/emergency" class="act panel sos"><span class="ico red"><sw-icon name="siren" [size]="17" /></span><b>Emergency</b><small>112 & medical tent</small></a>
     </div>
-
-    <!-- Personal festival guide -->
-    <section class="panel guide" swReveal>
-      <div class="sh">
-        <span class="ico"><sw-icon name="heart-handshake" [size]="16" /></span>
-        <b>Your festival guide</b>
-        <span class="faint small">{{ dayLabel() }}</span>
-      </div>
-      <div class="tips">
-        @if (bestEntrance(); as e) {
-          <a class="tip" routerLink="/map" [queryParams]="{ zone: e.zone.id }">
-            <span class="ti green"><sw-icon name="log-in" [size]="16" /></span>
-            <span><b>Shortest queue: {{ e.zone.name }}</b><small>{{ e.crowd!.densityPct }}% full{{ worstEntrance() && worstEntrance()!.zone.id !== e.zone.id ? ' · avoid ' + worstEntrance()!.zone.name + ' (' + worstEntrance()!.crowd!.densityPct + '%)' : '' }}</small></span>
-          </a>
-        }
-        @if (packed(); as p) {
-          <a class="tip" routerLink="/map" [queryParams]="{ zone: p.zone.id }">
-            <span class="ti red"><sw-icon name="users" [size]="16" /></span>
-            <span><b>{{ p.zone.name }} is packed ({{ p.crowd!.densityPct }}%)</b><small>{{ quietest()[0] ? 'More space at ' + quietest()[0].zone.name : 'Give it a few minutes' }}</small></span>
-          </a>
-        }
-        <div class="tip">
-          <span class="ti blue"><sw-icon name="droplets" [size]="16" /></span>
-          <span><b>{{ hydration().title }}</b><small>{{ hydration().text }}</small></span>
-        </div>
-      </div>
-      <div class="finds">
-        @for (f of finds; track f.kind; let i = $index) {
-          <a routerLink="/map" [queryParams]="{ find: f.kind }" class="find" [style.--d]="i"><sw-icon [name]="f.icon" [size]="17" /><small>{{ f.label }}</small></a>
-        }
-      </div>
-    </section>
 
     @if (activeItems().length) {
       <div class="section-title"><h2>Your active requests</h2></div>
@@ -137,27 +113,6 @@
       }
     }
 
-    <!-- Zones: segmented control (light active pill) + glass rows -->
-    <div class="section-title">
-      <h2>Zones</h2>
-      <div class="seg" role="tablist" aria-label="Zone list">
-        <button role="tab" [class.on]="zoneTab() === 'busy'" (click)="zoneTab.set('busy')">Busiest</button>
-        <button role="tab" [class.on]="zoneTab() === 'space'" (click)="zoneTab.set('space')">Most space</button>
-      </div>
-    </div>
-    <div class="zones">
-      @for (x of zoneList(); track x.zone.id) {
-        <div class="zrow">
-          <div class="zn"><b>{{ x.zone.name }}</b>
-            <span class="faint">{{ levelLabel[x.crowd!.level] }} · ~{{ compact(x.crowd!.peopleEstimate) }}
-              @if (x.crowd!.trend >= 3) { · <span class="up">rising</span> } @else if (x.crowd!.trend <= -3) { · <span class="down">easing</span> }</span></div>
-          <div class="bar"><i [style.width.%]="x.crowd!.densityPct" [style.background]="color(x.crowd!.densityPct)"></i></div>
-          <span class="pct">{{ x.crowd!.densityPct }}%</span>
-        </div>
-      } @empty {
-        <div class="skeleton" style="height: 120px; border-radius: 22px"></div>
-      }
-    </div>
     <p class="sim"><span class="sim-badge">Simulated sensors</span></p>
   </div>
 </ion-content>

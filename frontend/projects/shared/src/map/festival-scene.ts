@@ -80,6 +80,8 @@ export class FestivalScene {
   private downAt: { x: number; y: number; t: number } | null = null;
   private hoverQueued = false;
   private selectedId: string | null = null;
+  private route: THREE.Group | null = null;
+  private routeMat: THREE.ShaderMaterial | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly bundle: MapBundle, private readonly opts: SceneOptions,
               private readonly cb: SceneCallbacks) {
@@ -147,9 +149,12 @@ export class FestivalScene {
     this.addFlat(polys('green'), '#6c9b4c', -8, noise, 1 / 10);
     this.addFlat(polys('sand'), '#ecd8a6', -7, noise, 1 / 6);
     this.addFlat(polys('site'), '#d9c08d', -6, noise, 1 / 7);
+    this.addFlat(polys('plaza'), '#eadcb9', -5.5, noise, 1 / 5);
     const roads = byKind('road').filter((f) => f.geometry.type === 'LineString');
     const lines = (tier: string) => roads.filter((r) => (r.properties.tier ?? 'path') === tier).map((r) => (r.geometry.coordinates as LngLat[]).map(([lng, lat]) => this.proj.en(lng, lat)));
     this.addRibbon(lines('path'), 2.6, '#e3d6b6', -5);
+    // Festival walkways (the routing network): wide paved promenades, as on the site plan.
+    this.addRibbon(lines('walk'), 5.5, '#efe4c6', -4.5);
     this.addRibbon(lines('minor'), 6, '#64676e', -4);
     this.addRibbon(lines('major'), 9.5, '#4a4d54', -3);
     this.addDashes(lines('major'));
@@ -211,6 +216,79 @@ export class FestivalScene {
   }
 
   recenter() { this.startFly(this.homeState(), 1100); }
+
+  /**
+   * Draws a walking route (or clears it with null): a glowing lime path with chevrons flowing
+   * towards the destination, and a light beam on the destination so it is visible from afar.
+   */
+  setRoute(points: LngLat[] | null) {
+    if (this.route) {
+      this.scene.remove(this.route);
+      this.route.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m.material && m.material !== this.routeMat) (m.material as THREE.Material).dispose(); });
+      this.route = null;
+    }
+    if (!points || points.length < 2 || this.disposed) { this.renderOnce(); return; }
+    const pts = points.map(([lng, lat]) => this.proj.en(lng, lat));
+    this.routeMat ??= new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uScale: { value: 4 }, uColor: { value: new THREE.Color('#d6f33c') } },
+      vertexShader: `attribute float aDist; attribute float aSide; varying float vDist; varying float vSide;
+        void main() { vDist = aDist; vSide = aSide; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform float uTime; uniform float uScale; uniform vec3 uColor; varying float vDist; varying float vSide;
+        void main() {
+          float edge = 1.0 - smoothstep(0.78, 1.0, abs(vSide));
+          // Dark chevrons pointing along the route, flowing towards the destination.
+          float s = fract((vDist - abs(vSide) * uScale * 0.55 - uTime * 9.0) / (uScale * 2.4));
+          float chev = smoothstep(0.0, 0.06, s) * (1.0 - smoothstep(0.22, 0.3, s)) * (1.0 - smoothstep(0.45, 0.62, abs(vSide)));
+          vec3 col = mix(uColor, vec3(0.08, 0.09, 0.1), chev * 0.85);
+          gl_FragColor = vec4(col, 0.96 * edge);
+        }`,
+    });
+    // Width follows the length of the walk, so a long route stays readable when zoomed out.
+    const b0 = bbox(pts);
+    const w = THREE.MathUtils.clamp(Math.max(b0.maxX - b0.minX, b0.maxY - b0.minY) / 55, 4.5, 11);
+    this.routeMat.uniforms['uScale'].value = w;
+    const g = new THREE.Group();
+    g.add(this.routeRibbon(pts, w * 2.1, new THREE.MeshBasicMaterial({ color: '#d6f33c', transparent: true, opacity: 0.25, depthWrite: false }), 0.24));
+    g.add(this.routeRibbon(pts, w * 1.35, new THREE.MeshBasicMaterial({ color: '#15161a', transparent: true, opacity: 0.55, depthWrite: false }), 0.28));
+    g.add(this.routeRibbon(pts, w, this.routeMat, 0.32));
+    // Destination: a soft vertical light beam and a ring on the ground.
+    const [ex, ey] = pts[pts.length - 1];
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 70, 24, 1, true), new THREE.MeshBasicMaterial({
+      color: '#d6f33c', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    }));
+    beam.position.set(ex, 35, -ey);
+    const ringM = new THREE.Mesh(new THREE.RingGeometry(w * 0.9, w * 1.4, 40), new THREE.MeshBasicMaterial({ color: '#d6f33c', transparent: true, opacity: 0.9, depthWrite: false }));
+    ringM.rotation.x = -Math.PI / 2;
+    ringM.position.set(ex, 0.4, -ey);
+    const [sx, sy] = pts[0];
+    const startM = new THREE.Mesh(new THREE.CircleGeometry(w * 0.75, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false }));
+    startM.rotation.x = -Math.PI / 2;
+    startM.position.set(sx, 0.42, -sy);
+    g.add(beam, ringM, startM);
+    g.renderOrder = 20;
+    g.traverse((o) => (o.renderOrder = 20));
+    this.route = g;
+    this.scene.add(g);
+    this.renderOnce();
+  }
+
+  /** Frames a route (top-down-ish, rotated like the site plan) so the whole walk is visible. */
+  flyToRoute(points: LngLat[]) {
+    if (points.length < 2) return;
+    const b = bbox(points.map(([lng, lat]) => this.proj.en(lng, lat)));
+    const size = Math.max(b.maxX - b.minX, b.maxY - b.minY, 80);
+    const cur = this.camState();
+    const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    // Fit the narrow side of the screen (phones are tall), with some margin.
+    const radius = THREE.MathUtils.clamp((size / 2 / (t * Math.min(1, this.camera.aspect))) * 1.15, 160, 2200);
+    const phi = 0.42;
+    // Keep the route in the upper part of the screen: the directions sheet covers the bottom.
+    const shift = radius * t * 0.5;
+    const tx = (b.minX + b.maxX) / 2 + Math.sin(cur.theta) * shift;
+    const tz = -(b.minY + b.maxY) / 2 + Math.cos(cur.theta) * shift;
+    this.startFly({ tx, tz, radius, theta: cur.theta, phi }, 1200);
+  }
 
   zoomBy(factor: number) {
     const cur = this.camState();
@@ -364,6 +442,7 @@ export class FestivalScene {
       if (this.time - this.lastScreen > 0.09) { this.lastScreen = this.time; this.paintScreens(); }
     }
     for (const s of this.zones.values()) s.curtainMat.uniforms['uTime'].value = this.time;
+    if (this.routeMat) this.routeMat.uniforms['uTime'].value = motion ? this.time : 0;
 
     const dist = this.camera.position.distanceTo(this.controls.target);
     const fog = this.scene.fog as THREE.Fog;
@@ -518,6 +597,43 @@ export class FestivalScene {
     mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
+
+  /** A flat strip along a polyline with distance-along and side attributes (for the route shader). */
+  private routeRibbon(line: EN[], width: number, mat: THREE.Material, y: number): THREE.Mesh {
+    const pos: number[] = [], dist: number[] = [], side: number[] = [], idx: number[] = [];
+    const hw = width / 2;
+    let acc = 0;
+    for (let i = 0; i < line.length; i++) {
+      const p = line[i];
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+      let dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      // Mitre at joints (capped so sharp turns don't spike).
+      let nx = -dy, ny = dx, k = 1;
+      if (i > 0 && i < line.length - 1) {
+        const ux = p[0] - a[0], uy = p[1] - a[1], ul = Math.hypot(ux, uy) || 1;
+        const n1x = -uy / ul, n1y = ux / ul;
+        k = Math.min(2.2, 1 / Math.max(0.35, nx * n1x + ny * n1y));
+      }
+      if (i > 0) acc += Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]);
+      nx *= hw * k; ny *= hw * k;
+      pos.push(p[0] + nx, y, -(p[1] + ny), p[0] - nx, y, -(p[1] - ny));
+      dist.push(acc, acc);
+      side.push(1, -1);
+      if (i > 0) { const q = i * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aDist', new THREE.Float32BufferAttribute(dist, 1));
+    g.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat);
+    m.frustumCulled = false;
+    return m;
+  }
+
+  private renderOnce() { if (!this.running && !this.disposed) this.renderer.render(this.scene, this.camera); }
 
   /** Dashed centre lines on major roads. */
   private addDashes(lines: EN[][]) {

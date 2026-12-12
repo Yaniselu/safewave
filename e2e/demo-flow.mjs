@@ -29,6 +29,9 @@ const expect = (cond, m) => { if (!cond) throw new Error('Expectation failed: ' 
 
   // Participant reports congestion at Main Stage.
   await mob.goto(BASE + '/welcome'); await mob.waitForTimeout(1500);
+  // The welcome screen opens with a short onboarding carousel.
+  const skip = mob.locator('button:has-text("Skip")');
+  if (await skip.isVisible()) { await skip.click(); await mob.waitForTimeout(800); }
   await mob.click('text=Try the demo as Ana'); await mob.waitForTimeout(3000);
   await mob.goto(BASE + '/report'); await mob.waitForTimeout(1500);
   await mob.click('text=Crowded area'); await mob.waitForTimeout(800);
@@ -43,8 +46,10 @@ const expect = (cond, m) => { if (!cond) throw new Error('Expectation failed: ' 
   const after = await ctl.locator('.strip .stat').first().locator('.sv b').innerText();
   expect(+after.trim() === +before.trim() + 1, 'dashboard updated in real time');
   step(`active incidents ${before.trim()} -> ${after.trim()} (no reload)`);
-  const feedTop = await ctl.locator('.feed li').first().innerText(); step('feed top: ' + feedTop.replace(/\n/g, ' | ').slice(0, 120));
   const ins = await ctl.locator('sw-insight-card h3').allInnerTexts(); step('AI insights: ' + JSON.stringify(ins));
+  // The live feed sits behind the "Live" tab of the Signals panel.
+  await ctl.click('.sig [role=tab]:has-text("Live")'); await ctl.waitForTimeout(500);
+  const feedTop = await ctl.locator('.feed li').first().innerText(); step('feed top: ' + feedTop.replace(/\n/g, ' | ').slice(0, 120));
 
   // Organizer opens the new incident, assigns staff, publishes an update.
   await ctl.goto(BASE + '/control/incidents'); await ctl.waitForTimeout(2500);
@@ -52,7 +57,7 @@ const expect = (cond, m) => { if (!cond) throw new Error('Expectation failed: ' 
   const aiText = await ctl.locator('.ai-box').first().innerText(); step('AI triage: ' + aiText.replace(/\n/g, ' | ').slice(0, 200));
   const opt = await ctl.locator('.detail select option:not([value=""]):not([disabled])').first().getAttribute('value');
   await ctl.selectOption('.detail select', opt); await ctl.click('.detail button.primary:has-text("Assign")'); await ctl.waitForTimeout(2000); step('staff assigned');
-  await ctl.fill('input[aria-label="Public update"]', 'Stewards are opening the side corridor. Please move towards Sunset Stage for more space.');
+  await ctl.fill('input[aria-label="Public update"]', 'Stewards are opening the side corridor. Please move towards the Arena Stage for more space.');
   await ctl.click('.detail button:has-text("Send")'); await ctl.waitForTimeout(2500); step('public update sent');
   await ctl.screenshot({ path: S + '3-control-detail.png' });
 

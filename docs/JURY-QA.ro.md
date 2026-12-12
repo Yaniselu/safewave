@@ -51,6 +51,12 @@ AI-ul doar **recomandă**. Nu trimite pe nimeni, nu publică alerte și nu scade
 **Și dacă pică API-ul de AI în timpul festivalului?**
 Trecem automat pe motorul de reguli pentru apelul respectiv. Aplicația nu se oprește.
 
+**Ce e Velo AI și pe ce rulează?**
+Asistentul participantului din aplicație. Rulează pe Google Gemini, pe server: cheia `GEMINI_API_KEY` stă doar în backend și nu ajunge niciodată în aplicație. Velo răspunde din datele live ale festivalului (zone, aglomerare estimată, locuri, alerte) și propune acțiuni la un tap: „Route to Food Corner”, Help, Report. Fără cheie, răspund regulile transparente (RO și EN), deci demo-ul nu se oprește niciodată.
+
+**Și dacă cineva îi scrie lui Velo că prietenul lui nu mai respiră?**
+Indiferent ce zice modelul, un strat determinist din backend detectează mesajele care par urgențe (RO și EN) și pune primul „Sună acum la 112”, cu butoane Call 112 și Emergency. Velo nu spune niciodată că vine cineva.
+
 ## Produs și impact
 
 **Înlocuiește 112?**
@@ -61,6 +67,12 @@ Nu, și o spunem clar în aplicație. Cererea de ajutor merge la echipele festiv
 
 **Cine plătește? Care e modelul de business?**
 Organizatorii: licență per festival (după numărul de participanți) pentru SAFEWAVE Control. Aplicația participantului e gratuită și se poate integra în aplicația existentă a festivalului (white-label). Valoarea pentru ei: incidente prinse mai devreme, timp de răspuns mai mic, dovezi pentru autorizări și asigurări (timeline + audit), o experiență mai bună pentru participanți.
+
+**Cât de precisă e harta? Cum merge navigația?**
+Harta e 1:1 pe parcul real din Costinești (OpenStreetMap): planul public Nibiru / Beach, Please! l-am georeferențiat (rotație −21,5°, 0,5 m pe pixel) și am trasat aleile festivalului ca graf. Telefonul calculează local drumul cel mai scurt (Dijkstra). Cu „Avoid crowds”, ocolește zonele pline dacă ocolul e scurt și spune exact ce a ocolit și câți metri adaugă. Ruta se recalculează la fiecare actualizare de aglomerare (5 secunde).
+
+**De ce nu folosiți direct imaginea hărții Nibiru?**
+E o lucrare protejată, cu logo-uri și sponsori. O folosim doar ca referință de poziții. Desenul e al nostru, pe geometrie reală OSM, cu nume generice.
 
 **Ce vă diferențiază?**
 Bucla e închisă: participantul raportează, AI-ul corelează, omul decide, iar participantul vede că s-a rezolvat, totul live, pe aceeași platformă. Plus o hartă de densitate în timp real și un AI transparent care nu acționează singur.

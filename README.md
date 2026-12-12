@@ -6,7 +6,7 @@ SAFEWAVE gives a festival two connected tools:
 
 | | Who | What |
 |---|---|---|
-| **SAFEWAVE Mobile** (`/`) | Participants | Live crowd heatmap, reports with photos, help requests with GPS, official alerts, lost & found, feedback |
+| **SAFEWAVE Mobile** (`/`) | Participants | **Walking navigation** around crowds, **Velo AI** chat, live crowd heatmap, reports with photos, help requests with GPS, official alerts, lost & found |
 | **SAFEWAVE Control** (`/control/`) | Staff, managers, admins | Live operations dashboard: incidents, help queue, AI insights, alerts, team dispatch, analytics, AI assistant |
 
 They share one Spring Boot backend, one PostgreSQL database and one real-time channel (WebSocket/STOMP). Something reported on a phone shows up in the control room in about a second, and the organizer's answer goes back to that phone the same way.
@@ -31,10 +31,12 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 
 **Participant (mobile, Angular + Ionic)**
 - Realistic **3D festival map in three.js**: coloured town (OpenStreetMap buildings, roads, trees, sea), animated stages with LED walls and light beams, a moving crowd and a live heatmap green → yellow → red. Respects reduced motion and pauses when hidden.
+- **Walking navigation on a 1:1 map**: "Where to?" search or one tap on Food / Toilets / Water / Medical. The app finds the shortest route on the festival's real walkway network (Dijkstra on the device) and goes around packed zones when the detour is short, showing minutes, metres and what it avoided. The layout is georeferenced to the real Costinești park (OpenStreetMap) following the public Nibiru / Beach, Please! site plans.
+- **Velo AI**, the festival assistant: ask in Romanian or English ("vreau la food court", "where is it less crowded?"). It answers from live festival data (zones, places, crowd estimates, alerts) and offers one-tap actions: draw the route, open Help, Report or Lost & found. It runs on **Google Gemini** on the server when `GEMINI_API_KEY` is set, otherwise on transparent rule-based answers. Possible emergencies always get **"Call 112 now"** first, whatever the model says.
 - Report an issue: category, zone (pin on the map or GPS), description, photo. The photo is re-encoded on the server and its EXIF/GPS data is stripped.
 - Help request in 3 steps: **choose who to call** (medics, security, festival staff, info team), say what's happening with a short description and quick phrases, share location. The chosen team is notified directly. **Not a replacement for 112.**
 - **Ticket verification**: link the ticket code to the account (one ticket, one account, stored only as a hash). Verified holders get a festival pass card; staff see a "ticket" badge on their help requests.
-- **Personal festival guide** on the home screen: shortest entrance queue, packed zones with an alternative, day-of-festival tips, one-tap "nearest water / toilets / medics / info".
+- **Simple home screen**: Where to?, one-tap nearest food / toilets / water / medical, Velo AI suggestions based on what's happening now, live attendance with the busiest and calmest areas.
 - **Staff mode** (staff accounts): a *Tasks* tab with their assignments, one tap for "On my way" → "On site" → "Resolved" with a note the participant sees, duty status, and open requests for their team they can take.
 - Sign in with Apple / Continue with Google buttons (need the native shell, see [docs/APP-STORE.md](docs/APP-STORE.md)), in-app account deletion, privacy policy and terms.
 - Official alerts and personal notifications delivered live; an inbox; lost & found; event feedback.
@@ -102,6 +104,10 @@ Staff accounts (Mihai) also get the *Tasks* tab in the mobile app. Demo ticket c
 
 Turn them off for a real event with `SAFEWAVE_DEMO=false`. The admin password is random and printed once in the logs, unless you set `SAFEWAVE_ADMIN_PASSWORD`.
 
+### iOS Simulator (Xcode)
+
+The iOS shell is in `frontend/ios` (Capacitor). With the server running on your Mac: `cd frontend && npm ci && npm run ios`, then Run in Xcode. Step by step: [docs/IOS.md](docs/IOS.md).
+
 ### Environment variables (all server-side)
 
 | Variable | Default | Purpose |
@@ -112,12 +118,14 @@ Turn them off for a real event with `SAFEWAVE_DEMO=false`. The admin password is
 | `SAFEWAVE_ALLOWED_ORIGINS` | empty (same-origin only) | Extra CORS origins, such as a native shell |
 | `ANTHROPIC_API_KEY` | empty | Turns on Claude; otherwise the rule-based engine runs |
 | `SAFEWAVE_AI_MODEL` | `claude-opus-5-5` | Claude model |
+| `GEMINI_API_KEY` | empty | Turns on Gemini for Velo AI (participant chat); otherwise rule-based answers |
+| `SAFEWAVE_VELO_MODEL` | `gemini-2.5-flash` | Gemini model (if it is retired, the newest Flash model is picked automatically) |
 | `SAFEWAVE_DEMO` / `SAFEWAVE_SIMULATOR` | `true` | Demo accounts and reset / crowd simulator |
 | `SAFEWAVE_ADMIN_PASSWORD` | random | Fixed admin password |
 | `SAFEWAVE_GOOGLE_CLIENT_IDS` | empty | Comma-separated Google OAuth client ids accepted for "Continue with Google" |
 | `SAFEWAVE_APPLE_CLIENT_IDS` | empty | Comma-separated Apple bundle / Services ids accepted for "Sign in with Apple" |
 
-**No secret is ever shipped to the browser.** The frontends hold no API keys. Claude is called only from the backend.
+**No secret is ever shipped to the browser.** The frontends hold no API keys. Claude and Gemini are called only from the backend.
 
 ## Tests
 

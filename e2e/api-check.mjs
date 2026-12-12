@@ -47,6 +47,14 @@ for (const [name, path, body] of [
 check('assistant', (await m.post(`/api/ops/festivals/${fid}/ai/assistant`, { question: 'Which zone needs attention?' })).ok);
 
 // Authorization boundaries
+// Velo AI (participant assistant): grounded answer with a route action; emergencies always lead with 112.
+const velo = async (text) => (await p.post(`/api/festivals/${fid}/velo/chat`, { messages: [{ role: 'user', text }] }));
+const v1 = await (await velo('Take me to the Food Corner')).json();
+check('Velo AI routes to a place', v1.actions?.some((x) => x.type === 'NAVIGATE' && x.targetId), `${v1.engine}: ${v1.reply?.slice(0, 60)}`);
+const v2 = await (await velo('My friend collapsed and is not breathing')).json();
+check('Velo AI emergency → 112 first', v2.emergency && v2.reply.includes('112') && v2.actions.some((x) => x.type === 'CALL'));
+check('Velo AI rejects bad input (400)', (await p.post(`/api/festivals/${fid}/velo/chat`, { messages: [] })).status === 400);
+check('Velo AI needs sign-in (401)', (await fetch(`${B}/api/festivals/${fid}/velo/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"messages":[{"role":"user","text":"hi"}]}' })).status === 401);
 check('participant → ops is 403', (await p.get(`/api/ops/festivals/${fid}/overview`)).status === 403);
 check('no token is 401', (await fetch(`${B}/api/me`)).status === 401);
 check('staff cannot publish alerts (403)', (await s.post(`/api/ops/festivals/${fid}/alerts`, { title: 'x', message: 'xxxxx', priority: 'INFO', zoneId: null, expiresInMinutes: 30, aiAssisted: false })).status === 403);

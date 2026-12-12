@@ -121,7 +121,7 @@ public class RuleBasedEngine implements AiEngine {
                     "Inform participants about the faster alternative");
             case MEDICAL -> List.of("Confirm a medical team is assigned", "Keep an access lane clear for responders");
             case INFRASTRUCTURE -> List.of("Assign the operations team to inspect the issue", "Mark the area if it is unsafe");
-            case LOST_ITEM -> List.of("Point participants to the Lost & Found desk at the Services Hub");
+            case LOST_ITEM -> List.of("Point participants to the Lost & Found desk at the Help Desk by Gate B");
             case OTHER -> List.of("Review the reports and decide whether follow-up is needed");
         });
         List<String> basedOn = new ArrayList<>();
@@ -169,7 +169,7 @@ public class RuleBasedEngine implements AiEngine {
         boolean packed = z.densityPct() >= 80;
         return new AiModels.AlertDraft(
                 packed ? z.zoneName() + " is very busy" : "Update: " + z.zoneName(),
-                packed ? "The %s area is very crowded right now. For more space, try the other stage or the Food Court, and use the North Gate for a faster entry. Staff are on site to help.".formatted(z.zoneName())
+                packed ? "The %s area is very crowded right now. For more space, try another stage or the Chill Garden, and use the less busy gate for a faster entry. Staff are on site to help.".formatted(z.zoneName())
                         : "Our team is checking a reported issue around %s. Thanks for your patience, and follow staff directions on site.".formatted(z.zoneName()),
                 packed ? AlertPriority.WARNING : AlertPriority.INFO);
     }

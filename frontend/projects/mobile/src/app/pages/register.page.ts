@@ -12,7 +12,7 @@ import { SocialLoginComponent } from '../ui/social-login.component';
     <ion-content [fullscreen]="true">
       <div class="page">
         <div class="hero">
-          <img src="img/auth/festival-denver.jpg" alt="" style="object-position: 50% 58%" />
+          <img src="img/auth/beach-please-2022-night.jpg" alt="" style="object-position: 50% 58%" />
           <a routerLink="/welcome" class="back" aria-label="Back"><sw-icon name="arrow-left" [size]="24" /></a>
         </div>
         <div class="card">

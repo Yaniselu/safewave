@@ -30,7 +30,7 @@ const SEEN_KEY = 'sw.onboarded';
           @for (s of slides; track s.img; let i = $index) {
             <img [src]="s.img" alt="" [style.object-position]="s.pos" [class.on]="step() === i" decoding="async" />
           }
-          <img src="img/auth/lasers-berlin.jpg" alt="" style="object-position: 50% 30%" [class.on]="choosing()" decoding="async" />
+          <img src="img/auth/beach-please-2022-lights.jpg" alt="" style="object-position: 50% 30%" [class.on]="choosing()" decoding="async" />
         </div>
         <div class="shade" [class.deep]="choosing()" aria-hidden="true"></div>
 
@@ -152,19 +152,19 @@ export class WelcomePage {
 
   readonly slides: Slide[] = [
     {
-      img: 'img/auth/concert-london.jpg', pos: '50% 40%', chip: 'Live crowd map',
+      img: 'img/auth/splore-2016-aerial.jpg', pos: '50% 40%', chip: 'Live crowd map',
       badges: [{ text: 'AM', bg: '#d6f33c' }, { text: 'IR', bg: '#ff9ec0' }, { text: 'DV', bg: '#8fd8ff' }],
       title: ['Feel the', 'beat, not', 'the crush'],
       text: 'See how busy every stage, bar and gate is right now, and find the calm way through the crowd.',
     },
     {
-      img: 'img/auth/concert-stuttgart.jpg', pos: '50% 40%', chip: 'Medics · Security · Staff',
+      img: 'img/auth/tuska-2019-crowd.jpg', pos: '50% 40%', chip: 'Medics · Security · Staff',
       badges: [{ icon: 'heart-pulse', bg: '#ff6b81' }, { icon: 'shield-check', bg: '#8fb8ff' }, { icon: 'hard-hat', bg: '#ffc55c' }],
       title: ['Help is', 'one tap', 'away'],
       text: 'Say what’s wrong, choose who you need and the right team heads to your spot, with live updates.',
     },
     {
-      img: 'img/auth/concert-barcelona.jpg', pos: '45% 35%', chip: 'Verified ticket perks',
+      img: 'img/auth/beach-please-2024-main-stage.jpg', pos: '45% 35%', chip: 'Verified ticket perks',
       badges: [{ icon: 'ticket', bg: '#d6f33c' }, { icon: 'droplets', bg: '#8fd8ff' }, { icon: 'music', bg: '#ffb27a' }],
       title: ['Your', 'festival,', 'sorted'],
       text: 'Add your ticket for a personal guide: the shortest queues, the nearest water and what’s on next.',

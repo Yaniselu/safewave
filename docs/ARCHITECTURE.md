@@ -86,7 +86,20 @@ on demand    ─► zone summary · alert draft · briefing · assistant (ground
 Angular 22 workspace with three projects:
 
 - `shared`: design tokens, API client (`HttpClient` + interceptor that attaches the in-memory access token and refreshes on 401), auth store, STOMP client, toasts, and the three.js 3D festival map in a secondary entry point `@sw/shared/map`, which keeps three.js out of the main bundle (only pages that show a map load it).
-- `mobile`: Ionic tabs (Home, Map, Inbox, Profile) and flows for report, help, emergency, lost & found and feedback.
+- `mobile`: Ionic tabs (Home, Map, Velo AI, Me; Tasks for staff) and flows for report, help, emergency, lost & found and feedback.
+
+### Navigation
+
+- `tools/build_map_data.py` georeferences the public site plan to OpenStreetMap (frame angle −21.5°, 0.5 m per plan pixel) and traces the festival walkways into `shared/assets/maps/costinesti-walkways.json`: nodes `[lng, lat]` and edges, split at every crossing. The same lines are drawn in the 3D scene as paved paths (`road` tier `walk`).
+- `WalkRouter` (`shared/src/map/router.ts`) runs Dijkstra on the device. Edge cost = length × a factor from the live crowd density of the zone the edge runs through (slower walking in dense zones; with "Avoid crowds", a penalty up to ×4 at 85 %+). It computes the plain shortest path and the calm one, and takes the calm one only if it actually avoids a busy zone for less than 300 extra metres. Start and destination snap to the nearest point on the network.
+- The route is re-computed on every crowd update (every 5 s) and drawn by `FestivalScene.setRoute` as a lime ribbon with chevrons flowing towards the destination; the camera frames it above the directions sheet.
+
+### Velo AI
+
+- `POST /api/festivals/{id}/velo/chat` (signed-in users, rate-limited). The client sends the last messages and, optionally, its position; the server keeps no chat history.
+- `VeloService` grounds the model in a compact text snapshot: zones with crowd estimates and trends, places with hours (and distance when the position is known) and active alerts. Places get short ids (`Z3`, `P12`); the model answers with JSON (`reply`, `navigateTo`, `open`) under a response schema, and the server maps ids back and drops anything unknown.
+- `GeminiClient` calls `generateContent` with `x-goog-api-key` from `GEMINI_API_KEY`. If the configured model returns 404 it lists models and switches to the newest Flash model. Any failure falls back to the rule-based answers (English + Romanian keywords → nearest place by distance or by crowd).
+- A deterministic safety layer runs after either engine: messages that look life-threatening always get "Call 112 now" first and Call 112 / Emergency actions.
 - `control`: sidebar shell with route guards (`organizerGuard`) and a signal-based `OpsStore` fed by REST and realtime.
 
 Zoneless change detection, signals everywhere, standalone components, strict templates. Charts are hand-built SVG: thin marks, a validated colour-blind-safe palette, a tooltip on every mark.

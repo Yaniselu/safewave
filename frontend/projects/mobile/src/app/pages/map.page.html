@@ -1,7 +1,7 @@
 <div class="screen">
   @if (store.bundle(); as b) {
     <sw-festival-map [bundle]="b" [crowd]="store.crowd()" [attention]="store.attention()" [selectedZoneId]="selectedZone()?.id ?? null"
-      [showHeat]="showHeat()" [showVenues]="showVenues()" [userLocation]="location.position()" [pins]="target()"
+      [showHeat]="showHeat()" [showVenues]="showVenues()" [userLocation]="location.position()" [pins]="target()" [route]="routePoints()"
       (zoneSelected)="selectZone($event)" (venueSelected)="selectVenue($event)" />
   } @else {
     <div class="loading"><div class="skeleton" style="width:100%;height:100%;border-radius:0"></div></div>
@@ -16,10 +16,10 @@
   </header>
 
   <div class="quick">
-    <button class="q glass" (click)="findNearest('MEDICAL')"><sw-icon name="heart-pulse" [size]="15" /> Medical</button>
-    <button class="q glass" (click)="findNearest('WATER')"><sw-icon name="droplets" [size]="15" /> Water</button>
-    <button class="q glass" (click)="findNearest('TOILET')"><sw-icon name="toilet" [size]="15" /> Toilets</button>
-    <button class="q glass" (click)="findNearest('INFO')"><sw-icon name="info" [size]="15" /> Info</button>
+    <button class="q glass where" (click)="openSearch()"><sw-icon name="search" [size]="15" /> Where to?</button>
+    @for (k of quick; track k.key) {
+      <button class="q glass" (click)="goNearest(k.key)" [disabled]="!walk()" [attr.aria-label]="'Route to the nearest ' + k.label"><sw-icon [name]="k.icon" [size]="15" /> {{ k.label }}</button>
+    }
   </div>
 
   <div class="tools">
@@ -69,8 +69,9 @@
           }
         </div>
       }
-      <div class="cta">
-        <button class="btn primary block" (click)="reportHere()"><sw-icon name="triangle-alert" [size]="16" /> Report an issue here</button>
+      <div class="cta two">
+        <button class="btn primary" (click)="directionsToZone(z)" [disabled]="!walk()"><sw-icon name="navigation" [size]="16" /> Directions</button>
+        <button class="btn" (click)="reportHere()"><sw-icon name="triangle-alert" [size]="16" /> Report here</button>
       </div>
       <p class="src faint">Density is estimated from simulated sensors for this demo.</p>
     </section>
@@ -90,6 +91,84 @@
       @if (v.description) { <p class="desc muted">{{ v.description }}</p> }
       @if (v.kind === 'MEDICAL') {
         <p class="emerg"><sw-icon name="siren" [size]="16" /> Life-threatening emergency? Call <a href="tel:112">112</a> first.</p>
+      }
+      @if (v.kind !== 'EXIT') {
+        <div class="cta"><button class="btn primary block" (click)="directionsToVenue(v)" [disabled]="!walk()"><sw-icon name="navigation" [size]="16" /> Directions</button></div>
+      }
+    </section>
+  }
+
+  <!-- Where to? Search every stage, food spot, toilet, water point, medical post and gate. -->
+  @if (picking()) {
+    <section class="sheet glass pick open" role="dialog" aria-label="Where to?">
+      <button class="x" (click)="picking.set(false)" aria-label="Close"><sw-icon name="x" [size]="18" /></button>
+      <span class="eyebrow">Navigation</span>
+      <h2 class="ph">Where to?</h2>
+      <label class="search">
+        <sw-icon name="search" [size]="17" />
+        <input #q type="search" placeholder="Stages, food, toilets, gates…" [value]="query()" (input)="onSearchInput($event)" enterkeyhint="go" autocomplete="off" aria-label="Search places" />
+      </label>
+      <div class="chips">
+        @for (k of quick; track k.key) {
+          <button class="v" (click)="goNearest(k.key)" [disabled]="!walk()"><span><sw-icon [name]="k.icon" [size]="15" /></span>Nearest {{ k.label.toLowerCase() }}</button>
+        }
+      </div>
+      <ul class="results">
+        @for (x of results(); track x.d.id; let i = $index) {
+          @if (i === 0 || results()[i - 1].d.group !== x.d.group) { <li class="grp eyebrow">{{ x.d.group }}</li> }
+          <li><button class="res" (click)="navigateTo(x.d)">
+            <span class="ri" [style.color]="x.d.color"><sw-icon [name]="x.d.icon" [size]="17" /></span>
+            <span class="rt"><b>{{ x.d.name }}</b>@if (x.d.sub) { <small>{{ x.d.sub }}</small> }</span>
+            @if (x.m !== null) { <span class="rd mono">{{ x.m < 1000 ? x.m + ' m' : (x.m / 1000).toFixed(1) + ' km' }}</span> }
+          </button></li>
+        } @empty {
+          <li class="none faint">No place matches “{{ query() }}”.</li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!-- Active route: walking time, distance and how it deals with crowds. Recomputed live. -->
+  @if (dest(); as d) {
+    <section class="sheet glass nav" role="dialog" aria-label="Directions">
+      <button class="x" (click)="endNav()" aria-label="End navigation"><sw-icon name="x" [size]="18" /></button>
+      <div class="head venue">
+        <span class="vi" [style.color]="d.color" [style.borderColor]="d.color"><sw-icon [name]="d.icon" [size]="22" /></span>
+        <div class="ht">
+          <span class="eyebrow">Walking to</span>
+          <h2>{{ d.name }}</h2>
+          <button class="from" (click)="choosingStart.set(!choosingStart())"><sw-icon name="locate" [size]="13" /> {{ fromLabel() }} <sw-icon name="chevron-down" [size]="13" /></button>
+        </div>
+      </div>
+      @if (choosingStart()) {
+        <div class="chips start">
+          <button class="v" [class.on]="start() === 'me'" (click)="setStart('me')"><span><sw-icon name="locate" [size]="15" /></span>My location</button>
+          @for (g of startOptions(); track g.id) {
+            <button class="v" [class.on]="start() === g.id" (click)="setStart(g.id)"><span><sw-icon name="log-in" [size]="15" /></span>{{ g.name }}</button>
+          }
+        </div>
+      }
+      @if (route(); as r) {
+        <div class="eta">
+          <div><b class="mono">{{ r.minutes }}</b><small>min walk</small></div>
+          <div><b class="mono">{{ r.meters < 1000 ? r.meters : (r.meters / 1000).toFixed(1) }}</b><small>{{ r.meters < 1000 ? 'metres' : 'km' }}</small></div>
+          <label class="avoid"><input type="checkbox" [checked]="avoidCrowds()" (change)="avoidCrowds.set(!avoidCrowds())" /><span>Avoid crowds</span></label>
+        </div>
+        @if (r.detour) {
+          <div class="alt"><sw-icon name="route" [size]="16" /><span>Goes around the crowd at {{ r.avoided.join(', ') }} · +{{ r.extraMeters }} m</span></div>
+        } @else if (r.crowded.length) {
+          <div class="alt warn"><sw-icon name="users" [size]="16" /><span>Busy on the way: {{ r.crowded.join(', ') }}. Allow a few extra minutes.</span></div>
+        } @else {
+          <div class="alt"><sw-icon name="circle-check" [size]="16" /><span>Clear path, no crowded areas on the way.</span></div>
+        }
+        @if (r.via.length > 1) { <p class="via faint">Via {{ r.via.join(' → ') }}</p> }
+        <p class="src faint">Shortest walking route on the festival paths. Crowd estimates are simulated in this demo.</p>
+      } @else if (walkError()) {
+        <p class="desc muted">Routes are unavailable right now. The map and the place list still work.</p>
+      } @else if (!origin()) {
+        <p class="desc muted">Finding your location…</p>
+      } @else {
+        <div class="skeleton" style="height: 64px; border-radius: 18px; margin-top: 12px"></div>
       }
     </section>
   }

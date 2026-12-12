@@ -3,14 +3,13 @@ import { RouterLink } from '@angular/router';
 import { IonContent, IonRefresher, IonRefresherContent } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import {
-  ApiService, AuthService, CrowdLegendComponent, IconComponent, LEVEL_LABEL, MyHelpRequest, MyReport,
-  NumberTickerComponent, STATUS_LABEL, HELP_STATUS_LABEL, TimeAgoPipe, compact, densityColor, RevealDirective } from '@sw/shared';
-import { FestivalMapComponent } from '@sw/shared/map';
+  ApiService, AuthService, IconComponent, LEVEL_LABEL, MyHelpRequest, MyReport,
+  NumberTickerComponent, STATUS_LABEL, HELP_STATUS_LABEL, TimeAgoPipe, compact, densityColor } from '@sw/shared';
 import { FestivalStore } from '../core/festival.store';
 
 @Component({
   selector: 'sw-home',
-  imports: [RevealDirective, FestivalMapComponent, IonContent, IonRefresher, IonRefresherContent, RouterLink, IconComponent, NumberTickerComponent, CrowdLegendComponent, TimeAgoPipe],
+  imports: [IonContent, IonRefresher, IonRefresherContent, RouterLink, IconComponent, NumberTickerComponent, TimeAgoPipe],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,10 +39,20 @@ export class HomePage implements OnInit {
   ].slice(0, 4));
 
   readonly staff = computed(() => this.auth.hasRole('STAFF', 'MANAGER', 'ADMIN'));
-  readonly finds = [
-    { kind: 'WATER', label: 'Water', icon: 'droplets' }, { kind: 'TOILET', label: 'Toilets', icon: 'toilet' },
-    { kind: 'MEDICAL', label: 'Medics', icon: 'heart-pulse' }, { kind: 'INFO', label: 'Info', icon: 'info' },
+  /** One tap: route to the nearest one (by walking time, around crowds). */
+  readonly goTo = [
+    { key: 'FOOD', label: 'Food', icon: 'utensils' }, { key: 'TOILET', label: 'Toilets', icon: 'toilet' },
+    { key: 'WATER', label: 'Water', icon: 'droplets' }, { key: 'MEDICAL', label: 'Medical', icon: 'heart-pulse' },
   ];
+  /** Suggested questions for Velo AI, picked from what is happening right now. */
+  readonly asks = computed(() => {
+    const p = this.packed();
+    return [
+      p ? `${p.zone.name} looks packed. Where else can I go?` : 'Where is it less crowded right now?',
+      'Take me to the Food Corner',
+      'Unde e cea mai apropiată toaletă?',
+    ];
+  });
   private readonly entrances = computed(() => this.store.ranked().filter((x) => x.zone.kind === 'ENTRANCE'));
   readonly bestEntrance = computed(() => this.entrances().at(-1) ?? null);
   readonly worstEntrance = computed(() => (this.entrances().length > 1 ? this.entrances()[0] : null));
