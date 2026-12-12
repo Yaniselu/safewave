@@ -104,11 +104,32 @@ gates = {"Poarta Acces 1": named("Poarta Acces 1")["m"].centroid, "Poarta Acces 
 
 # ─────────────────────────────────────────────────────────────── output builders
 out = []
+# The 3D scene for the three.js layers, in local metres (x east, y north, z up):
+#   ground: [type, colour index or -1, ring, hole, ...]   flat surfaces, drawn in order
+#   prisms: [colour index, base, top, emissive (0 lit, 1 glowing, 2 glass), ring, hole, ...]
+#   inst:   typed instances (trees, planets, tents, cars, lamps, tables, ...), see SiteLayer
+scene_pal = {}
+ground, prisms = [], []
+inst = {}
+GROUND_TYPES = ["grass", "path", "plaza", "terrace", "concrete", "sand", "rail", "arena", "camp", "lot", "court"]
+def pal(c): return scene_pal.setdefault(c, len(scene_pal))
+def add(kind, *vals): inst.setdefault(kind, []).append([round(v, 2) if isinstance(v, float) else v for v in vals])
+def polys(g):
+    if g.is_empty: return []
+    if g.geom_type == "Polygon": return [g]
+    if hasattr(g, "geoms"): return [q for x in g.geoms for q in polys(x)]
+    return []
+def rings_of(poly):
+    return [[round(v, 2) for xy in list(r.coords)[:-1] for v in xy] for r in [poly.exterior, *poly.interiors]]
 def feat(geom_m, nd=7, **props):
     if geom_m.is_empty: return
     out.append({"type": "Feature", "properties": props, "geometry": r7(ll_of(geom_m), nd)})
-def ext(geom_m, h, c, b=0.0, **extra):
-    feat(geom_m, nd=6, k="x", h=round(h, 1), b=round(b, 1), c=c, **extra)
+    if props.get("k") == "s":
+        for q in polys(geom_m):
+            if q.area > 0.05: ground.append([GROUND_TYPES.index(props.get("t", "path")), pal(props["c"]) if props.get("c") else -1, *rings_of(q)])
+def ext(geom_m, h, c, b=0.0, e=0):
+    for q in polys(geom_m):
+        if q.area > 0.01: prisms.append([pal(c), round(b, 2), round(h, 2), e, *rings_of(q)])
 
 def octagon(x, y, r, n=8):
     return Polygon([(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n)) for i in range(n)])
@@ -156,13 +177,21 @@ def kiosk(f, cat):
     p = f["properties"]; g = f["m"]; h = float(p.get("height_m") or 3.6)
     col = PALETTE.get(cat, "#6b7080")
     ext(g, h - 0.3, col)
-    ext(g.buffer(0.35, join_style=2), h, ROOF, h - 0.3)
+    rc = tuple(int(col[i:i + 2], 16) for i in (1, 3, 5)); dk = (0x22, 0x24, 0x2b)
+    roof = "#%02x%02x%02x" % tuple(int(rc[i] * 0.55 + dk[i] * 0.45) for i in range(3))
+    ext(g.buffer(0.35, join_style=2), h, roof, h - 0.3)
+    ext(g.buffer(-0.5, join_style=2), h + 0.25, ROOF, h)                                         # roof units
     face = p.get("face")
     if face in FACE and g.area > 6:
         # Awning over the serving side.
         dx, dy = FACE[face]
         strip = affinity.translate(g, dx * 0.9, dy * 0.9).difference(g)
         ext(strip, 2.6, col, 2.2)
+        ext(affinity.translate(g, dx * 0.3, dy * 0.3).difference(g), 1.05, "#d9d2c3")             # counter
+        sign = affinity.translate(g, dx * 0.12, dy * 0.12).difference(g).intersection(g.buffer(0.2))
+        ext(sign, h - 0.35, col, h - 0.95, e=1)                                                     # lit fascia
+        q = np.array(g.centroid.coords[0]) + np.array(FACE[face]) * (math.sqrt(g.area) / 2 + 1.6)
+        if rnd.random() < 0.55: add("bin", float(q[0] + rnd.uniform(-1.5, 1.5)), float(q[1] + rnd.uniform(-1.5, 1.5)))
 
 def stage(f, height, toward, screen="#d6f33c"):
     g = f["m"]
@@ -174,45 +203,44 @@ def stage(f, height, toward, screen="#d6f33c"):
     hl, hw = L / 2, Wd / 2
     ext(quad(-hl, hl, -hw, hw), 1.8, "#22252d")                                    # deck
     ext(quad(-hl, hl, -hw, -hw + Wd * 0.18), height - 1.2, "#16181d", 1.8)          # back wall
-    ext(quad(-hl * 0.72, hl * 0.72, -hw + Wd * 0.18, -hw + Wd * 0.18 + 0.35), height - 3, screen, 3.2)   # LED wall
+    ext(quad(-hl * 0.72, hl * 0.72, -hw + Wd * 0.18, -hw + Wd * 0.18 + 0.35), height - 3, screen, 3.2, e=1)   # LED wall
     for sa in (-1, 1):
         for sb in (-1, 1):
             q = at(sa * (hl - 0.5), sb * (hw - 0.5))
             ext(rect(q[0], q[1], 0.8, 0.8), height - 1.2, "#a3a9b6")               # truss legs
-    ext(quad(-hl - 0.6, hl + 0.6, -hw - 0.6, hw + 0.6), height, "#30343e", height - 1.2)  # roof
+    ext(quad(-hl - 0.6, hl + 0.6, -hw - 0.6, hw + 0.6), height, "#454b58", height - 1.2)  # roof
+    trim = quad(-hl - 0.6, hl + 0.6, -hw - 0.6, hw + 0.6)
+    ext(trim.exterior.buffer(0.18), height - 0.75, screen, height - 1.05, e=1)                 # LED trim around the roof
+    for a_ in np.linspace(-hl + 2, hl - 2, max(3, int(L // 6))):                                # roof trusses
+        ext(quad(a_ - 0.2, a_ + 0.2, -hw - 0.4, hw + 0.4), height + 0.35, "#a3a9b6", height)
+    ext(quad(-hl, hl, -hw - 0.3, -hw), height - 1.3, "#2a2e37", 0.0)                            # scrim on the back
     for sa in (-1, 1):                                                              # side screens / PA towers
         q = at(sa * (hl + 2.2), hw * 0.4)
         ext(rect(q[0], q[1], 2.6, 2.6, math.atan2(u[1], u[0])), height * 0.78, "#14161b")
-        ext(rect(q[0] + front[0] * 1.35, q[1] + front[1] * 1.35, 2.2, 0.25, math.atan2(u[1], u[0])), height * 0.74, screen, height * 0.3)
+        ext(rect(q[0] + front[0] * 1.35, q[1] + front[1] * 1.35, 2.2, 0.25, math.atan2(u[1], u[0])), height * 0.74, screen, height * 0.3, e=1)
+        # Hanging line arrays at the front corners.
+        q = at(sa * (hl - 1.6), hw - 0.9)
+        ext(rect(q[0], q[1], 1.1, 1.0, math.atan2(u[1], u[0])), height - 2.0, "#0f1014", height - 7.5)
+    # Lighting truss along the front edge with fixtures, and moving beams for the show.
+    ext(quad(-hl, hl, hw - 0.6, hw - 0.1), height - 1.3, "#a3a9b6", height - 1.8)
+    for a in np.linspace(-hl * 0.85, hl * 0.85, 9):
+        q = at(a, hw - 0.35)
+        ext(rect(q[0], q[1], 0.45, 0.45), height - 1.8, "#fff6d8", height - 2.3, e=1)
+    if height >= 13:
+        cols = ["#d6f33c", "#ff5ad1", "#3d9bff", "#ffffff", "#ffb23d", "#9b7bff"]
+        for i, a in enumerate(np.linspace(-hl * 0.8, hl * 0.8, 6)):
+            q = at(a, hw - 0.35)
+            add("beam", float(q[0]), float(q[1]), float(height - 2.2), float(front[0]), float(front[1]), pal(cols[i]), i)
+    # Crowd barrier in front of the stage.
+    ext(quad(-hl * 0.9, hl * 0.9, hw + 2.6, hw + 2.9), 1.1, "#c7ccd8")
     return front, c, L
 
 def ferris(f):
     g = f["m"]; u, v, L, Wd = axes(g)
     c = np.array(g.centroid.coords[0])
     R = max(9.0, L / 2); hub = R + 2.2
-    for i in range(36):
-        a = 2 * math.pi * i / 36
-        q = c + u * (R * math.cos(a))
-        ext(rect(q[0], q[1], 0.8, 0.8), hub + R * math.sin(a) + 0.45, "#e9e3ff", hub + R * math.sin(a) - 0.45)
-    for i in range(12):                                                             # gondolas
-        a = 2 * math.pi * i / 12
-        q = c + u * (R * math.cos(a))
-        z = hub + R * math.sin(a)
-        ext(rect(q[0], q[1], 1.6, 1.6), z - 0.5, ["#ff5ad1", "#d6f33c", "#3d9bff", "#ffb23d"][i % 4], z - 2.1)
-    for k in range(0, 4):                                                           # spokes
-        a = math.pi * k / 4
-        for s in np.arange(1.5, R, 1.6):
-            for sg in (1, -1):
-                q = c + u * (sg * s * math.cos(a))
-                z = hub + sg * s * math.sin(a)
-                ext(rect(q[0], q[1], 0.35, 0.35), z + 0.2, "#b9b2d6", z - 0.2)
-    for sg in (-1, 1):                                                              # A-frame legs
-        for t in np.linspace(0, 1, 12):
-            q = c + u * (sg * (R * 0.55) * (1 - t)) + v * 1.4
-            ext(rect(q[0], q[1], 0.6, 0.6), hub * t + hub / 12, "#8a85a8", hub * t)
-            q2 = c + u * (sg * (R * 0.55) * (1 - t)) - v * 1.4
-            ext(rect(q2[0], q2[1], 0.6, 0.6), hub * t + hub / 12, "#8a85a8", hub * t)
-    ext(octagon(c[0], c[1], 1.2), hub + 1.2, "#ffffff", hub - 1.2)
+    ext(rect(c[0], c[1], R * 1.3, 4.2, math.atan2(u[1], u[0])), 0.5, "#3a3e48")                 # base platform
+    add("wheel", float(c[0]), float(c[1]), float(R), float(hub), float(u[0]), float(u[1]))
 
 def tower(f, height, ring_r=0.0, color="#d0577f"):
     c = f["m"].centroid
@@ -232,7 +260,7 @@ def court(f, kind):
         line = LineString([tuple(c + v * Wd / 2), tuple(c - v * Wd / 2)])
         feat(line, k="l", t="mark")
         if kind == "court_p":
-            ext(g.exterior.buffer(0.08), 3.0, "#9fd3ff", 0.0, o="glass")
+            ext(g.exterior.buffer(0.08), 3.0, "#9fd3ff", 0.0, e=2)
         else:
             for sg in (1, -1):
                 q = c + u * sg * (L / 2 - 1.2)
@@ -279,29 +307,18 @@ for f in structs:
     kiosk(f, cat)
 
 # Planets, domes and trees.
+biggest = max((f for f in props3d if f["properties"]["type"] == "sphere"), key=lambda f: float(f["properties"].get("height_m") or 0))
 for f in props3d:
     p = f["properties"]; x, y = m_of(Point(f["geometry"]["coordinates"])).coords[0]
     t = p["type"]
     if t == "sphere":
         r = float(p.get("height_m") or 3) * 1.25
-        sphere(x, y, r, 0.4, p.get("color") or "#c1440e")
-        ext(octagon(x, y, 0.6), 0.5, "#30343e")
+        add("planet", x, y, 0.5, r, pal(p.get("color") or "#c1440e"), 1 if f is biggest else 0)
     elif t == "dome":
-        r = float(p.get("height_m") or 6)
-        for i in range(7):
-            z1, z2 = r * i / 7, r * (i + 1) / 7
-            rad = math.sqrt(max(0.0, r * r - ((z1 + z2) / 2) ** 2))
-            ext(octagon(x, y, rad, 14), z2, p.get("color") or "#f353e6", z1)
-    elif t == "tree":
-        s = rnd.uniform(0.85, 1.25); green = rnd.choice(["#2f6b3a", "#2a5e34", "#376f3c", "#2d6440", "#3a7a42"])
-        ext(octagon(x, y, 0.28, 6), 2.4 * s, "#5a4632")
-        for rr_, b_, h_ in ((1.9, 2.0, 3.4), (2.6, 3.2, 5.0), (1.9, 4.8, 6.2), (1.0, 6.0, 6.9)):
-            ext(octagon(x + rnd.uniform(-0.2, 0.2), y + rnd.uniform(-0.2, 0.2), rr_ * s, 9), h_ * s, green, b_ * s)
-    elif t == "tree2":
-        s = rnd.uniform(0.85, 1.2); green = rnd.choice(["#23503a", "#1f4a35", "#295a3f"])
-        ext(octagon(x, y, 0.25, 6), 1.2 * s, "#4a3a2a")
-        for rr_, b_, h_ in ((1.6, 1.0, 3.0), (1.3, 3.0, 5.0), (0.9, 5.0, 6.8), (0.45, 6.8, 8.0)):
-            ext(octagon(x, y, rr_ * s, 7), h_ * s, green, b_ * s)
+        add("dome", x, y, float(p.get("height_m") or 6), pal(p.get("color") or "#f353e6"))
+    elif t in ("tree", "tree2"):
+        greens = ["#2f6b3a", "#2a5e34", "#376f3c", "#2d6440", "#3a7a42"] if t == "tree" else ["#23503a", "#1f4a35", "#295a3f"]
+        add("tree", x, y, rnd.uniform(0.85, 1.25), 0 if t == "tree" else 1, pal(rnd.choice(greens)), rnd.randint(0, 359))
 
 # Camping: rows of tents, a few big star tents, an aisle every six rows.
 cg = camp
@@ -317,14 +334,12 @@ for b in np.arange(-Wd / 2 + 4, Wd / 2 - 3, 5.2):
         q = c + u * (a + rnd.uniform(-0.5, 0.5)) + v * (b + rnd.uniform(-0.4, 0.4))
         if not cg.contains(Point(q[0], q[1]).buffer(2.2)) or rnd.random() < 0.18: continue
         w = rnd.choice([2.4, 2.8, 3.2]); col = rnd.choice(TENTS)
-        ext(rect(q[0], q[1], w, w * 0.8, ang), 0.9, col)
-        ext(rect(q[0], q[1], w * 0.55, w * 0.8, ang), 1.5, col, 0.9)
+        add("tent", float(q[0]), float(q[1]), w, float(ang + rnd.uniform(-0.15, 0.15)), pal(col))
 for a in (-L / 2 + 14, L / 2 - 14, 0):
     for b in (-Wd / 4, Wd / 4):
         q = c + u * a + v * b
         if cg.contains(Point(q[0], q[1]).buffer(6)):
-            ext(octagon(q[0], q[1], 5.5, 8), 1.8, "#f4efe6")
-            ext(octagon(q[0], q[1], 2.8, 8), 4.2, "#f4efe6", 1.8)
+            add("bigtent", float(q[0]), float(q[1]), 5.5, 4.6)
 
 # Parking lots and the bus station: bays, parked cars, buses.
 CARS = ["#d9dde5", "#22252c", "#7d8594", "#a33a3a", "#2f5aa8", "#e6e6e6", "#4a4f5a", "#8a6d3b"]
@@ -345,10 +360,9 @@ def lot(g, bus=False):
                 if rnd.random() < (0.85 if bus else 0.34):
                     m = c + u * (a + pitch / 2) + v * (b + depth / 2)
                     if bus:
-                        ext(rect(m[0], m[1], 2.6, 12, ang), 3.2, rnd.choice(["#f2f2f2", "#ffd33d", "#3d9bff"]))
+                        add("bus", float(m[0]), float(m[1]), float(ang), pal(rnd.choice(["#f2f2f2", "#ffd33d", "#3d9bff"])))
                     else:
-                        col = rnd.choice(CARS)
-                        ext(rect(m[0], m[1], 1.8, 4.3, ang), 1.4, col, 0.2)
+                        add("car", float(m[0]), float(m[1]), float(ang + (math.pi if rnd.random() < 0.5 else 0)), pal(rnd.choice(CARS)))
             if line_pts:
                 feat(unary_union(line_pts), nd=6, k="l", t="mark")
 for name in ("Parking 1", "Parking 2"): lot(named(name)["m"])
@@ -364,8 +378,68 @@ for f in surfaces:
     for i in range(n):
         q = ring_.interpolate(i * 24)
         if site.contains(q) and all(q.distance(o) > 14 for o in lamps): lamps.append(q)
-for q in lamps: feat(q, k="lamp")
+for q in lamps: feat(q, k="lamp"); add("lamp", q.x, q.y)
 print("lamps:", len(lamps))
+
+# ─────────────────────────────────────────────────────────────── small details
+blocked = unary_union([f["m"].buffer(1.0) for f in structs if f["cat"] not in ("lot", "camp", "gate")])
+grass_u = unary_union([f["m"] for f in surfaces if f["properties"]["type"] == "iarbă"]).intersection(site)
+alleys = [f["m"] for f in surfaces if f["properties"]["type"] == "alee"]
+theatre_c = named("Nibiru Space Theater")["m"].centroid
+# Food court: picnic tables (half of them under parasols) on the terraces and plazas around the food stalls.
+seat_ground = unary_union([f["m"] for f in surfaces if f["properties"]["type"] in ("terasă", "piațetă")]).intersection(site)
+seat_ground = seat_ground.intersection(theatre_c.buffer(85)).difference(blocked.buffer(1.2)).buffer(-1.2)
+UMB = ["#d6f33c", "#ff5ad1", "#f2f2f2", "#ffb23d", "#3d9bff"]
+x0, y0, x1, y1 = seat_ground.bounds if not seat_ground.is_empty else (0, 0, 0, 0)
+for gx in np.arange(x0, x1, 4.4):
+    for gy in np.arange(y0, y1, 4.0):
+        q = Point(gx + rnd.uniform(-0.4, 0.4), gy + rnd.uniform(-0.4, 0.4))
+        if not seat_ground.contains(q) or rnd.random() < 0.35: continue
+        add("table", q.x, q.y, rnd.choice([0.0, math.pi / 2]) + rnd.uniform(-0.12, 0.12), 0)
+        if rnd.random() < 0.5: add("umbrella", q.x, q.y, pal(rnd.choice(UMB)))
+# Beer garden: rows of long beer tables, keeping a strip clear in front of the stage.
+bg = beer.buffer(-3).difference(Point(*stage_fronts["Scena 01"][1]).buffer(16))
+bu, bv, bL, bW = axes(beer); bc = np.array(beer.centroid.coords[0]); bang = math.atan2(bu[1], bu[0])
+for a in np.arange(-bL / 2, bL / 2, 3.4):
+    for b in np.arange(-bW / 2, bW / 2, 2.6):
+        q = bc + bu * a + bv * b
+        if bg.contains(Point(q[0], q[1]).buffer(1.4)): add("table", float(q[0]), float(q[1]), float(bang), 1)
+# String lights between nearby lamps over the food court and the beer garden.
+glow_area = theatre_c.buffer(95).union(beer.buffer(10))
+lit = [q for q in lamps if glow_area.contains(q)]
+for i, a_ in enumerate(lit):
+    near = sorted((a_.distance(b_), j) for j, b_ in enumerate(lit) if j > i and 10 < a_.distance(b_) < 30)
+    for _, j in near[:2]: add("lights", a_.x, a_.y, lit[j].x, lit[j].y)
+for k in range(5):                                          # festoons across the beer garden
+    q0 = bc + bv * (-bW / 2 + 2) + bu * (-bL / 2 + bL * (k + 0.5) / 5); q1 = q0 + bv * (bW - 4)
+    add("lights", float(q0[0]), float(q0[1]), float(q1[0]), float(q1[1]))
+# Benches along the alleys and a bin every few benches.
+benches = []
+for poly in alleys:
+    ring_ = poly.exterior
+    for d in np.arange(10, ring_.length, 26):
+        q = ring_.interpolate(d); q2 = ring_.interpolate(d + 1)
+        tx, ty = q2.x - q.x, q2.y - q.y; n_ = math.hypot(tx, ty) or 1
+        for sgn in (1, -1):
+            o = Point(q.x - ty / n_ * 1.3 * sgn, q.y + tx / n_ * 1.3 * sgn)
+            if grass_u.contains(o.buffer(0.9)) and not blocked.intersects(o) and all(o.distance(b) > 9 for b in benches):
+                benches.append(o); add("bench", o.x, o.y, math.atan2(ty, tx) + (math.pi if sgn < 0 else 0))
+                if len(benches) % 3 == 0: add("bin", o.x + tx / n_ * 1.3, o.y + ty / n_ * 1.3)
+                break
+# Shrubs and flower beds along the lawn edges.
+FLOWERS = ["#d65a8a", "#e6c34a", "#b06ad8", "#f0f0f0"]
+for poly in polys(grass_u):
+    for r_ in [poly.exterior, *poly.interiors]:
+        inner = r_
+        for d in np.arange(0, inner.length, 5.5):
+            q = inner.interpolate(d + rnd.uniform(-1, 1))
+            c_ = poly.buffer(-1.4)
+            if c_.is_empty: continue
+            q = c_.exterior.interpolate(c_.exterior.project(q)) if c_.geom_type == "Polygon" else q
+            if rnd.random() < 0.45 or blocked.intersects(q.buffer(0.8)): continue
+            flower = rnd.random() < 0.18
+            add("bush", q.x, q.y, rnd.uniform(0.7, 1.3) * (0.6 if flower else 1), pal(rnd.choice(FLOWERS) if flower else rnd.choice(["#2b5a33", "#24502e", "#336a3a", "#3d7341"])))
+print("details:", {k: len(v) for k, v in inst.items()})
 
 # ─────────────────────────────────────────────────────────────── walkway network (routing)
 from skimage.morphology import skeletonize
@@ -673,6 +747,9 @@ fest["festival"]["emergencyInfo"] = ("In a life-threatening emergency call 112 i
 feat(site, k="site")
 site_fc = {"type": "FeatureCollection", "attribution": "Site plan: Nibiru 2026 · © OpenStreetMap contributors", "features": out}
 (ASSETS / "costinesti-site.geojson").write_text(json.dumps(site_fc, separators=(",", ":")))
+scene_out = {"origin": [LNG0, LAT0], "groundTypes": GROUND_TYPES, "pal": list(scene_pal), "ground": ground, "prisms": prisms, "inst": inst}
+(ASSETS / "costinesti-scene.json").write_text(json.dumps(scene_out, separators=(",", ":")))
+print("scene: ground", len(ground), "prisms", len(prisms), "bytes", (ASSETS / "costinesti-scene.json").stat().st_size)
 print("site features:", len(out), "bytes:", (ASSETS / "costinesti-site.geojson").stat().st_size)
 
 bm = json.load(open(ASSETS / "costinesti-basemap.geojson"))

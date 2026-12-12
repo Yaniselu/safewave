@@ -1,6 +1,7 @@
 import type * as GeoJSON from 'geojson';
 import maplibregl, { GeoJSONSource, LngLatBoundsLike, Map as MlMap, StyleSpecification } from 'maplibre-gl';
 import type { LngLat, MapBundle, ZoneView } from '../api/models';
+import type { SiteScene, SiteObjectsLayer } from './site-layer';
 import { closeRing, densityRgb, hashString, inside, rng, scatter, Projector } from './geo';
 
 /** GeoJSON shapes of the offline basemap (OpenStreetMap-derived, bundled with the app). */
@@ -21,6 +22,13 @@ export interface SceneCallbacks {
 }
 
 type FC = GeoJSON.FeatureCollection;
+
+/** The 3D scene of the festival grounds (tools/build_site.py), fetched once per page. */
+const SCENE_URL = 'assets/maps/costinesti-scene.json';
+let sceneData: Promise<SiteScene | null> | null = null;
+const loadSceneData = () => (sceneData ??= fetch(new URL(SCENE_URL, document.baseURI))
+  .then((r) => (r.ok ? (r.json() as Promise<SiteScene>) : null))
+  .catch(() => { sceneData = null; return null; }));
 const EMPTY: FC = { type: 'FeatureCollection', features: [] };
 
 /** Night palette, tuned to sit inside the dark SAFEWAVE UI. */
@@ -56,6 +64,8 @@ export class FestivalScene {
   private lastTick = 0;
   private orbiting = false;
   private userMoved = false;
+  private site3d = false;
+  private objects?: SiteObjectsLayer;
 
   constructor(private readonly host: HTMLElement, private readonly bundle: MapBundle, private readonly opts: SceneOptions,
               private readonly cb: SceneCallbacks) {
@@ -137,6 +147,29 @@ export class FestivalScene {
    */
   setSite(site: { features: unknown[] }) {
     this.whenReady(() => (this.map.getSource('site') as GeoJSONSource).setData(site as FC));
+    this.load3d();
+  }
+
+  /**
+   * The grounds in real 3D (three.js, loaded on demand): textured ground under the crowd layers,
+   * lit structures and models above. Without it the flat site plan above still shows everything.
+   */
+  private load3d() {
+    if (this.site3d) return;
+    this.site3d = true;
+    Promise.all([import('./site-layer'), loadSceneData()]).then(([m, data]) => {
+      if (this.disposed || !data) return;
+      this.whenReady(() => {
+        try {
+          const { ground, objects } = m.createSiteLayers(data, !this.opts.reducedMotion);
+          this.map.addLayer(ground, 'site-mark');
+          this.map.addLayer(objects, 'venues');
+          this.objects = objects;
+        } catch (e) {
+          console.warn('3D site layer unavailable', e);
+        }
+      });
+    }).catch(() => { this.site3d = false; });
   }
 
   /** Live crowd: zone colours, the heat layer and the pulse on flagged zones. */
@@ -272,6 +305,7 @@ export class FestivalScene {
     if (this.orbiting && !document.hidden) this.map.setBearing(this.map.getBearing() + 0.035);
     if (this.opts.reducedMotion || now - this.lastTick < 90 || document.hidden) return;
     this.lastTick = now;
+    if (this.objects?.tick(now)) this.map.triggerRepaint();
     if (this.routeOn) {
       this.dashStep = (this.dashStep + 1) % DASHES.length;
       this.map.setPaintProperty('route-flow', 'line-dasharray', DASHES[this.dashStep]);
@@ -409,9 +443,6 @@ export class FestivalScene {
         { id: 'buildings', type: 'fill-extrusion', source: 'base', filter: kind('building'), minzoom: 14,
           paint: { 'fill-extrusion-color': C.building, 'fill-extrusion-height': ['*', ['coalesce', ['get', 'h'], 7], 1.0],
             'fill-extrusion-opacity': 0.92, 'fill-extrusion-vertical-gradient': true } },
-        { id: 'site-3d', type: 'fill-extrusion', source: 'site', filter: ['==', ['get', 'k'], 'x'] as unknown as maplibregl.FilterSpecification, minzoom: 14.5,
-          paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'b'],
-            'fill-extrusion-opacity': 0.97, 'fill-extrusion-vertical-gradient': true } as never },
         { id: 'venues', type: 'fill-extrusion', source: 'venues',
           paint: { 'fill-extrusion-color': ['case', ['==', ['get', 'kind'], 'STAGE'], C.stage, C.venue], 'fill-extrusion-height': ['get', 'h'],
             'fill-extrusion-opacity': 0.95, 'fill-extrusion-vertical-gradient': true } },
