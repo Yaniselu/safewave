@@ -1,0 +1,12 @@
+{
+  "name": "safewave-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "node api-check.mjs",
+    "demo": "node demo-flow.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.57.0"
+  }
+}

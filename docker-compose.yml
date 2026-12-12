@@ -1,0 +1,41 @@
+# Local, production-like stack: PostgreSQL + SAFEWAVE on http://localhost:8080
+#   cp .env.example .env   (then set SAFEWAVE_JWT_SECRET)
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: safewave
+      POSTGRES_USER: safewave
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U safewave -d safewave"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/safewave
+      DATABASE_USERNAME: safewave
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      SAFEWAVE_JWT_SECRET: ${SAFEWAVE_JWT_SECRET:?Set SAFEWAVE_JWT_SECRET in .env}
+      # Plain HTTP on localhost only. Behind HTTPS (any real deployment) leave this unset/true.
+      SAFEWAVE_SECURE_COOKIES: ${SAFEWAVE_SECURE_COOKIES:-false}
+      SAFEWAVE_DEMO: ${SAFEWAVE_DEMO:-true}
+      SAFEWAVE_ADMIN_PASSWORD: ${SAFEWAVE_ADMIN_PASSWORD:-}
+      # Optional: enables Claude. Without it the transparent rule-based engine runs.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    restart: unless-stopped
+
+volumes:
+  pgdata:

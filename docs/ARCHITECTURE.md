@@ -1,0 +1,96 @@
+# Architecture
+
+```
+ ┌─────────────────────┐        ┌──────────────────────┐
+ │ SAFEWAVE Mobile     │        │ SAFEWAVE Control     │
+ │ Angular + Ionic     │        │ Angular              │
+ │ served at /         │        │ served at /control/  │
+ └─────────┬───────────┘        └──────────┬───────────┘
+           │ HTTPS REST (JSON)  +  WSS STOMP (/ws)      │
+           └──────────────────┬────────────────────────┘
+                     ┌────────▼─────────────────────────────┐
+                     │ Spring Boot 4 modular monolith       │
+                     │  security · auth · REST controllers  │
+                     │  domain services · AI · realtime     │
+                     │  crowd simulator · audit             │
+                     └────────┬──────────────────┬──────────┘
+                              │ JPA / Flyway     │ HTTPS (server only)
+                     ┌────────▼───────┐   ┌──────▼─────────┐
+                     │ PostgreSQL 16  │   │ Claude API     │
+                     │                │   │ (optional)     │
+                     └────────────────┘   └────────────────┘
+```
+
+A single deployable: the Spring jar serves both SPAs, the REST API and the WebSocket endpoint from one origin. Running on one origin removes most CORS and cookie complexity.
+
+## Backend modules (`io.safewave.*`)
+
+| Package | Responsibility |
+|---|---|
+| `security` | Filter chain, JWT encode/decode, CSP and other headers, rate limiter, `AccessService` (festival-scoped authorization) |
+| `auth` | Register, login with lockout, refresh-token rotation with reuse detection, logout, demo one-tap |
+| `festival` | Festivals, zones, venues, map GeoJSON, current crowd |
+| `crowd` | Crowd metrics and the **labelled** simulator (5 s tick, surge injection for demos) |
+| `report` | Participant reports → triage → assignment → public updates → timeline (`report_events`) |
+| `help` | Help requests with precise location, wiped 24 h after resolution |
+| `alert` | Official alerts (public topic), expiry |
+| `team` | Teams, members, interventions, "my assignments" |
+| `ai` | `AiService` orchestrates; `ClaudeEngine` / `RuleBasedEngine` implement the same `AiEngine` interface; `ai_insights` persistence |
+| `notification` | Per-user notifications, also pushed to `/user/queue/notifications` |
+| `realtime` | STOMP broker config, CONNECT-frame JWT auth, subscription authorization, `RealtimePublisher` |
+| `dashboard` | Overview KPIs and analytics aggregates |
+| `files` | Image upload (magic-byte check, re-encode, EXIF stripped), stored in PostgreSQL |
+| `lostfound`, `feedback` | Lost & found with AI-assisted matching; post-event feedback |
+| `demo` | Seeder, one-tap accounts, reset and surge endpoints (disabled with `SAFEWAVE_DEMO=false`) |
+| `common` | Errors (RFC 9457 problem+json), audit log, priority, geo helpers |
+
+## Data model (Flyway `V1__schema.sql`)
+
+`festivals` → `zones`, `venues`, `crowd_metrics`, `teams` → `team_members`
+`users` (role: PARTICIPANT, STAFF, MANAGER, ADMIN; organizer festival membership) → `refresh_tokens` (hashed, family id)
+`reports` → `report_events` (timeline), `interventions`
+`help_requests`, `alerts`, `ai_insights`, `notifications`, `feedback`, `lost_found_items`, `stored_files`, `audit_events`
+
+Every operational record carries `festival_id`. `AccessService` checks, on every request, that the caller organizes *that* festival. A manager from festival A gets 403 on festival B's data.
+
+## Real-time
+
+STOMP over WebSocket at `/ws`. The JWT goes in the CONNECT frame, never in the URL. Subscriptions are authorized:
+
+| Destination | Who may subscribe | Events |
+|---|---|---|
+| `/topic/festival.{id}.public` | any authenticated user | `alert.published`, `alert.expired`, `crowd.updated` |
+| `/topic/festival.{id}.ops` | organizers of festival `{id}` | `report.*`, `insight.*`, `help.*`, `team.updated`, `member.updated`, `intervention.updated`, `lostfound.*`, `alert.*`, `demo.reset` |
+| `/user/queue/notifications` | that user only | `notification` |
+
+Envelope: `{ "type": "report.created", "data": { … }, "at": "2026-12-12T10:15:00Z" }`. Clients use events to update signals in place; they reconnect automatically (refreshing the access token first) and re-subscribe; the UI shows a Live/Offline indicator.
+
+## AI pipeline
+
+```
+report saved ─► AiService.triage()      ─► category, suggested priority, confidence, reasoning, engine
+             ─► AiService.similar()     ─► reports in the same zone within 30 min (semantic or Jaccard)
+             ─► attention rule          ─► ≥ 3 similar in 15 min, or ≥ 2 in a zone above 85 %, or any critical
+                                       → ai_insight (ATTENTION) with evidence ids
+crowd scan (30 s) ─► linear trend per zone   ─► ai_insight (CROWD_RISK) when a zone is ≥ 75 %, rising, and projected ≥ 90 %
+on demand    ─► zone summary · alert draft · briefing · assistant (grounded in a live data snapshot)
+```
+
+- **Engine selection:** `ClaudeEngine` is active only when `ANTHROPIC_API_KEY` is set on the server. Any API failure, timeout or refusal falls back to `RuleBasedEngine` for that call, so the demo never breaks.
+- **Human in the loop:** insights are *suggestions* with Acknowledge/Dismiss. Assignment and alert publishing are explicit human actions (and audited). The effective priority is `max(human, AI)`.
+- **Transparency:** each output stores and displays `engine`, `confidence`, `reasoning` and `basedOn` (the report ids or metrics it used).
+- **Prompt-injection hardening:** participant text is wrapped in `<report_text>` tags, and the system prompt tells the model to treat it strictly as data. Outputs are parsed into fixed enums and clamped, never executed.
+
+## Frontend
+
+Angular 22 workspace with three projects:
+
+- `shared`: design tokens, API client (`HttpClient` + interceptor that attaches the in-memory access token and refreshes on 401), auth store, STOMP client, toasts, and the MapLibre festival map in a secondary entry point `@sw/shared/map`, which keeps the map out of the main bundle.
+- `mobile`: Ionic tabs (Home, Map, Inbox, Profile) and flows for report, help, emergency, lost & found and feedback.
+- `control`: sidebar shell with route guards (`organizerGuard`) and a signal-based `OpsStore` fed by REST and realtime.
+
+Zoneless change detection, signals everywhere, standalone components, strict templates. Charts are hand-built SVG: thin marks, a validated colour-blind-safe palette, a tooltip on every mark.
+
+## Deployment
+
+`Dockerfile` (multi-stage: Node build → Maven build → JRE 21 Alpine, non-root user, readiness healthcheck). It needs PostgreSQL plus `SAFEWAVE_JWT_SECRET`. The `prod` profile refuses to start without the secret. It runs as a single container on any PaaS (Render, Fly, Railway) or Kubernetes. It scales vertically first. For horizontal scaling, swap the simple in-memory STOMP broker for a broker relay (RabbitMQ) and move the rate limiter to Redis. Both are configuration changes, not rewrites.

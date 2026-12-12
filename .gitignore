@@ -10,6 +10,7 @@ backend/src/main/resources/static/
 # Env & secrets
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 # IDE / OS
