@@ -38,6 +38,16 @@ public class Festival {
     private double bearing;
     @Column(name = "emergency_info", nullable = false)
     private String emergencyInfo;
+    /** Festival-wide status line shown in the app, e.g. "Gates open 30 min late". */
+    private String notice;
+    @Column(name = "notice_level")
+    private String noticeLevel;
+    @Column(name = "evacuation_active", nullable = false)
+    private boolean evacuationActive;
+    @Column(name = "evacuation_message")
+    private String evacuationMessage;
+    @Column(name = "evacuation_started_at")
+    private Instant evacuationStartedAt;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 }

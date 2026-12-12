@@ -46,6 +46,10 @@ public class User {
     @Column(name = "oauth_subject")
     private String oauthSubject;
 
+    @Column(name = "friend_code")
+    private String friendCode;
+    @Column(nullable = false)
+    private boolean disabled;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

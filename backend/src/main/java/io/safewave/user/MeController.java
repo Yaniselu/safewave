@@ -54,6 +54,19 @@ public class MeController {
 
     public record UpdateProfile(@NotBlank @Size(min = 2, max = 60) String displayName) {}
     public record SelectFestival(@NotNull UUID festivalId) {}
+    public record ChangePassword(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 10, max = 128) String newPassword) {}
+
+    @PostMapping("/password")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void changePassword(AuthUser me, @Valid @RequestBody ChangePassword req) {
+        limiter.require("pw:" + me.id(), 5, 5);
+        User user = load(me);
+        // The shared demo logins stay usable for everyone; the admin account is the exception.
+        if (demo.enabled() && user.getEmail().endsWith("@demo.safewave.app") && !user.getEmail().equals(io.safewave.demo.DemoAccounts.ADMIN_EMAIL)) {
+            throw io.safewave.common.ApiException.badRequest("Demo accounts keep their password");
+        }
+        auth.changePassword(me.id(), req.currentPassword(), req.newPassword());
+    }
 
     /**
      * Deletes the caller's account and its data (App Store guideline 5.1.1(v)). Also clears both

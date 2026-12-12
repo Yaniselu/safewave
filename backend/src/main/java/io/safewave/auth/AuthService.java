@@ -153,6 +153,7 @@ public class AuthService {
 
     @Transactional
     public Session completeLogin(User user, ClientApp app) {
+        if (user.isDisabled()) throw new ApiException(HttpStatus.FORBIDDEN, "account_disabled", "This account was disabled by an administrator");
         if (app == ClientApp.CONTROL && !user.getRole().isOrganizer()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "not_organizer", "This account does not have organizer access");
         }
@@ -178,12 +179,27 @@ public class AuthService {
         }
         if (current.getExpiresAt().isBefore(now) || !current.getClientApp().equals(app.name())) throw sessionExpired();
         User user = users.findById(current.getUserId()).orElseThrow(this::sessionExpired);
-        if (app == ClientApp.CONTROL && !user.getRole().isOrganizer()) throw sessionExpired();
+        if (user.isDisabled() || (app == ClientApp.CONTROL && !user.getRole().isOrganizer())) throw sessionExpired();
 
         Session next = openSession(user, app, current.getFamilyId());
         current.setRevokedAt(now);
         current.setReplacedBy(tokens.findByTokenHash(hash(next.refreshToken())).map(RefreshToken::getId).orElse(null));
         return next;
+    }
+
+    /** Changes the caller's password. Other sessions are signed out; this one keeps working until it expires. */
+    @Transactional
+    public void changePassword(UUID userId, String current, String next) {
+        User user = users.findById(userId).orElseThrow(this::sessionExpired);
+        if (!encoder.matches(current, user.getPasswordHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "wrong_password", "The current password is not correct");
+        }
+        if (next == null || next.length() < 10 || next.length() > 128) throw ApiException.badRequest("Password must be 10-128 characters");
+        if (next.equals(current)) throw ApiException.badRequest("Choose a new password");
+        user.setPasswordHash(encoder.encode(next));
+        user.setUpdatedAt(Instant.now());
+        tokens.revokeAllForUser(userId, Instant.now());
+        audit.record(userId, "PASSWORD_CHANGED", "user", userId, null);
     }
 
     @Transactional

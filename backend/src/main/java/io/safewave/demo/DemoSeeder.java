@@ -75,13 +75,14 @@ public class DemoSeeder {
     private final PasswordEncoder encoder;
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
+    private final DemoExtras extras;
 
     public DemoSeeder(DemoProperties props, JsonMapper json, FestivalRepository festivals, ZoneRepository zones, VenueRepository venues,
                       UserRepository users, TeamRepository teams, TeamMemberRepository members, ReportRepository reports,
                       ReportEventRepository reportEvents, HelpRequestRepository help, InterventionRepository interventions,
                       AlertRepository alerts, AiInsightRepository insights, LostFoundRepository lostFound, FeedbackRepository feedback,
                       RuleBasedEngine rules, CrowdSimulator simulator, ZoneDirectory zoneDirectory, PasswordEncoder encoder,
-                      TransactionTemplate tx, JdbcTemplate jdbc) {
+                      TransactionTemplate tx, JdbcTemplate jdbc, DemoExtras extras) {
         this.props = props;
         this.json = json;
         this.festivals = festivals;
@@ -104,6 +105,7 @@ public class DemoSeeder {
         this.encoder = encoder;
         this.tx = tx;
         this.jdbc = jdbc;
+        this.extras = extras;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -121,6 +123,10 @@ public class DemoSeeder {
             Cast cast = ensureCast(f);
             if (reports.countByFestivalId(f.getId()) == 0) seedHistory(f, cast, false);
             seedTickets(f);
+            extras.seedLineup(f, cast.participant(), false);
+            Integer friends = jdbc.queryForObject("SELECT count(*) FROM friendships WHERE addressee_id = ? OR requester_id = ?",
+                    Integer.class, cast.participant().getId(), cast.participant().getId());
+            if (friends == null || friends == 0) extras.seedSquad(f, cast.participant());
         });
         zoneDirectory.evict();
     }
@@ -138,8 +144,15 @@ public class DemoSeeder {
             jdbc.update("DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@demo.safewave.app')");
             jdbc.update("DELETE FROM stored_files WHERE owner_id IN (SELECT id FROM users WHERE email LIKE '%@demo.safewave.app') AND id NOT IN (SELECT avatar_file_id FROM users WHERE avatar_file_id IS NOT NULL)");
             jdbc.update("UPDATE team_members SET status = 'AVAILABLE' WHERE team_id IN (SELECT id FROM teams WHERE festival_id = ?)", festivalId);
+            jdbc.update("DELETE FROM closures WHERE festival_id = ?", festivalId);
+            f.setNotice(null);
+            f.setNoticeLevel(null);
+            f.setEvacuationActive(false);
             Cast cast = ensureCast(f);
             seedHistory(f, cast, true);
+            extras.clearSquad(cast.participant());
+            extras.seedLineup(f, cast.participant(), true);
+            extras.seedSquad(f, cast.participant());
         });
         zoneDirectory.evict();
     }

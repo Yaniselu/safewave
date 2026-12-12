@@ -20,6 +20,15 @@
 
 // On wide screens the participant app is shown in a phone-sized frame (handy for demos).
 html, body { height: 100%; }
+// Behave like a native app, not a web page: no double-tap zoom, no text selection or long-press
+// callouts on UI, no rubber-band scrolling of the whole page. Text fields stay selectable.
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+body {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+}
+input, textarea, select, [contenteditable], .selectable { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img { -webkit-user-drag: none; }
 .device { position: fixed; inset: 0; }
 @media (min-width: 720px) {
   .sw-backdrop { filter: brightness(0.7); }

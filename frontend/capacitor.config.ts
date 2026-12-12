@@ -25,6 +25,12 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'never',
     backgroundColor: '#111214',
+    // Ionic scrolls inside each screen; the web view itself never scrolls or bounces like a page.
+    scrollEnabled: false,
+  },
+  plugins: {
+    StatusBar: { style: 'DARK', overlaysWebView: true },
+    LocalNotifications: { iconColor: '#d4ff3f' },
   },
 };
 

@@ -205,7 +205,7 @@ public class TeamService {
     }
 
     /** 16 characters from an unambiguous alphabet, always meeting the password policy. */
-    static String temporaryPassword() {
+    public static String temporaryPassword() {
         String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", lower = "abcdefghijkmnopqrstuvwxyz", digits = "23456789", symbols = "!@#$%*?";
         String all = upper + lower + digits + symbols;
         List<Character> chars = new ArrayList<>();

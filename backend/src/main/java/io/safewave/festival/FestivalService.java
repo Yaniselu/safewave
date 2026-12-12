@@ -1,5 +1,6 @@
 package io.safewave.festival;
 
+import io.safewave.safety.ClosureRepository;
 import io.safewave.ai.AiInsightRepository;
 import io.safewave.ai.InsightStatus;
 import io.safewave.common.ApiException;
@@ -20,15 +21,17 @@ public class FestivalService {
     private final CrowdService crowd;
     private final ReportRepository reports;
     private final AiInsightRepository insights;
+    private final ClosureRepository closures;
 
     public FestivalService(FestivalRepository festivals, ZoneRepository zones, VenueRepository venues, CrowdService crowd,
-                           ReportRepository reports, AiInsightRepository insights) {
+                           ReportRepository reports, AiInsightRepository insights, ClosureRepository closures) {
         this.festivals = festivals;
         this.zones = zones;
         this.venues = venues;
         this.crowd = crowd;
         this.reports = reports;
         this.insights = insights;
+        this.closures = closures;
     }
 
     public Festival require(UUID id) {
@@ -52,12 +55,17 @@ public class FestivalService {
     public FestivalDtos.MapBundle map(UUID festivalId) {
         Festival f = require(festivalId);
         List<Zone> zs = zones.findByFestivalIdOrderBySortOrder(festivalId);
+        Map<UUID, String> zoneNames = zs.stream().collect(Collectors.toMap(Zone::getId, Zone::getName));
+        List<FestivalDtos.ClosureView> closed = closures.findByFestivalIdAndEndedAtIsNullOrderByCreatedAt(festivalId).stream()
+                .map(c -> new FestivalDtos.ClosureView(c.getId(), c.getZoneId(), c.getZoneId() == null ? null : zoneNames.get(c.getZoneId()),
+                        c.getPath(), c.getReason(), c.getCreatedAt())).toList();
         return new FestivalDtos.MapBundle(
                 FestivalDtos.FestivalDetail.of(f),
                 zs.stream().map(FestivalDtos.ZoneView::of).toList(),
                 venues.findByFestivalId(festivalId).stream().map(FestivalDtos.VenueView::of).toList(),
                 crowd.current(zs),
-                attention(festivalId));
+                attention(festivalId),
+                closed);
     }
 
     @Transactional(readOnly = true)

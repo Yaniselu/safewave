@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { NativeService } from './native.service';
 import { firstValueFrom } from 'rxjs';
 import {
   AlertView, ApiService, AuthService, MapBundle, NotificationView, RealtimeService, ToastService, ZoneAttention, ZoneCrowd, TicketView } from '@sw/shared';
@@ -10,6 +11,7 @@ export class FestivalStore {
   private readonly auth = inject(AuthService);
   private readonly realtime = inject(RealtimeService);
   private readonly toast = inject(ToastService);
+  private readonly device = inject(NativeService);
 
   readonly bundle = signal<MapBundle | null>(null);
   readonly crowd = signal<ZoneCrowd[]>([]);
@@ -69,16 +71,23 @@ export class FestivalStore {
     this.realtime.on<AlertView>('alert.published').subscribe((e) => {
       this.alerts.update((l) => [e.data, ...l.filter((a) => a.id !== e.data.id)]);
       this.toast.show('alert', e.data.title, e.data.message, 8000);
-      navigator.vibrate?.(e.data.priority === 'CRITICAL' ? [200, 100, 200] : 120);
+      if (e.data.priority === 'CRITICAL') this.device.error(); else this.device.warning();
+      this.systemNotify(`alert:${e.data.id}`, e.data.title, e.data.message);
     });
     this.realtime.on<AlertView>('alert.expired').subscribe((e) => this.alerts.update((l) => l.filter((a) => a.id !== e.data.id)));
     this.realtime.on<NotificationView>('notification').subscribe((e) => {
       this.unread.update((n) => n + 1);
       this.lastNotification.set(e.data);
       this.toast.show(e.data.kind === 'HELP_UPDATE' ? 'success' : 'info', e.data.title, e.data.body, 6500);
-      navigator.vibrate?.(80);
+      this.device.tap();
+      this.systemNotify(`note:${e.data.id}`, e.data.title, e.data.body);
     });
     this.realtime.on('demo.reset').subscribe(() => this.ensureLoaded(true));
+  }
+
+  /** Lock-screen notification, only when the app is in the background (the toast covers the foreground). */
+  systemNotify(key: string, title: string, body: string) {
+    if (document.visibilityState === 'hidden') this.device.notify(key, title, body);
   }
 
   async refreshAlerts() {
