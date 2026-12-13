@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  CrowdLegendComponent, IconComponent, LEVEL_LABEL, NumberTickerComponent, VENUE_META, VenueKind, VenueView, ZoneView,
+  CrowdLegendComponent, IconComponent, LEVEL_LABEL, TimeAgoPipe, NumberTickerComponent, VENUE_META, VenueKind, VenueView, ZoneView,
   compact, densityColor,
 } from '@sw/shared';
 import { FestivalMapComponent, MapPin, RouteResult, RouteStep, WalkRouter, bearing, loadWalkGraph, routeSteps } from '@sw/shared/map';
@@ -10,7 +11,7 @@ import { RewardsStore } from '../rewards/rewards.store';
 import { FestivalStore } from '../core/festival.store';
 import { LocationService } from '../core/location.service';
 import { NativeService } from '../core/native.service';
-import { SquadStore } from '../core/squad.store';
+import { SquadStore, friendColor, minutesUntilMorning } from '../core/squad.store';
 
 /** Something you can walk to: a zone (stage, food corner…), a place (toilets, water…), a friend or a meeting point. */
 export interface Destination { kind: 'ZONE' | 'VENUE' | 'FRIEND' | 'MEETUP'; id: string; name: string; sub: string; lat: number; lng: number; icon: string; color: string; group: string; }
@@ -30,7 +31,7 @@ const GROUP_ORDER = ['Stages', 'Food & drink', 'Essentials', 'Help & safety', 'A
 
 @Component({
   selector: 'sw-map',
-  imports: [FestivalMapComponent, IconComponent, CrowdLegendComponent, NumberTickerComponent],
+  imports: [FestivalMapComponent, IconComponent, CrowdLegendComponent, NumberTickerComponent, RouterLink, TimeAgoPipe, DatePipe],
   templateUrl: './map.page.html',
   styleUrl: './map.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -425,6 +426,35 @@ export class MapPage {
     }
   }
 
+  // ───────────── squad panel on the map
+  /** The Squad panel: sharing, who is on the map, walk to a friend, add friends. */
+  readonly squadOpen = signal(false);
+  readonly friendColor = friendColor;
+  readonly untilMorning = minutesUntilMorning;
+  readonly squadOnMap = computed(() => this.squad.friends().filter((f) => f.position).length);
+
+  toggleSquadPanel() {
+    const open = !this.squadOpen();
+    this.close();
+    this.squadOpen.set(open);
+    if (open) { this.squad.ensureLoaded(true); this.native.tap(); }
+  }
+
+  initials(name: string) { return name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase(); }
+
+  /** "140 m · 2 min" along the paths when the router is ready, otherwise straight-line. */
+  friendAway(p: { lat: number; lng: number }): string {
+    const me = this.location.position(), w = this.walk();
+    if (!me) return 'On the map';
+    const m = Math.round(w ? w.distance(me, p) : 0);
+    if (m < 15) return 'Right next to you';
+    const min = Math.max(1, Math.round(m / 1.25 / 60));
+    return `${m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'} · ~${min} min walk`;
+  }
+
+  findFriend(id: string) { this.squadOpen.set(false); this.showPerson(id, false); }
+  walkToFriend(id: string) { this.squadOpen.set(false); this.showPerson(id, true); }
+
   showSquad() {
     this.showFriends.set(true);
     const first = this.squad.people().find((p) => p.kind === 'friend' && !p.stale) ?? this.squad.people()[0];
@@ -490,6 +520,7 @@ export class MapPage {
     this.selectedZone.set(null);
     this.selectedVenue.set(null);
     this.selectedPerson.set(null);
+    this.squadOpen.set(false);
   }
 
   async locate(fly = true) {

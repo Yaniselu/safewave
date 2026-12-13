@@ -5,7 +5,7 @@ import { IconComponent, SquadFriend, TimeAgoPipe, ToastService } from '@sw/share
 import { FestivalStore, metres } from '../core/festival.store';
 import { LocationService } from '../core/location.service';
 import { NativeService } from '../core/native.service';
-import { SquadStore, friendColor } from '../core/squad.store';
+import { SquadStore, friendColor, minutesUntilMorning } from '../core/squad.store';
 import { clock } from '../core/lineup.store';
 
 @Component({
@@ -189,15 +189,7 @@ export class SquadPage implements OnInit {
     return `${m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'} away · ~${min} min walk`;
   }
 
-  /** Minutes until 06:00 festival time (capped at 24 h). */
-  untilMorning(): number {
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Bucharest' }).formatToParts(now);
-    const h = Number(parts.find((x) => x.type === 'hour')?.value ?? 0), m = Number(parts.find((x) => x.type === 'minute')?.value ?? 0);
-    let mins = (6 * 60 - (h * 60 + m) + 1440) % 1440;
-    if (mins < 30) mins += 1440;
-    return Math.min(1440, mins);
-  }
+  untilMorning(): number { return minutesUntilMorning(); }
 
   onCode(e: Event) {
     const v = (e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);

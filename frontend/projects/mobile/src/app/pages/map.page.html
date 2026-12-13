@@ -46,12 +46,65 @@
   <div class="tools">
     <button class="t glass" [class.on]="showHeat()" (click)="showHeat.set(!showHeat())" aria-label="Toggle crowd heat"><sw-icon name="flame" /></button>
     <button class="t glass" [class.on]="showVenues()" (click)="showVenues.set(!showVenues())" aria-label="Toggle services"><sw-icon name="layers" /></button>
-    @if (squad.people().length) {
-      <button class="t glass" [class.on]="showFriends()" (click)="showFriends.set(!showFriends())" aria-label="Toggle friends"><sw-icon name="users" /></button>
-    }
+    <button class="t glass sqb" [class.on]="squadOpen() || (showFriends() && squadOnMap() > 0)" (click)="toggleSquadPanel()" aria-label="Squad: friends on the map">
+      <sw-icon name="users" />
+      @if (squad.incoming().length) { <i class="dot" aria-hidden="true"></i> }
+    </button>
     <button class="t glass" (click)="locate()" [disabled]="locating()" aria-label="Show my location"><sw-icon [name]="locating() ? 'loader' : 'locate'" /></button>
   </div>
   @if (location.position()?.simulated) { <span class="simloc sim-badge">{{ demoWalk() ? 'Demo walk' : 'Demo location' }}</span> }
+
+  @if (squadOpen()) {
+    <section class="sheet glass squadp" role="dialog" aria-label="Squad">
+      <button class="x" (click)="close()" aria-label="Close"><sw-icon name="x" [size]="18" /></button>
+      <div class="head">
+        <span class="vi sq-ico"><sw-icon name="users" [size]="22" /></span>
+        <div class="ht">
+          <span class="eyebrow">Squad</span>
+          <h2>Friends on the map</h2>
+          <span class="faint">{{ squadOnMap() }} of {{ squad.friends().length }} visible · {{ squad.sharing() ? 'you are visible' : 'you are hidden' }}</span>
+        </div>
+      </div>
+
+      <div class="sq-share" role="group" aria-label="Share my location">
+        <button [class.on]="!squad.sharing()" (click)="squad.share(0)" [disabled]="squad.busy()"><sw-icon name="ghost" [size]="14" /> Off</button>
+        <button (click)="squad.share(60)" [disabled]="squad.busy()">1 h</button>
+        <button (click)="squad.share(180)" [disabled]="squad.busy()">3 h</button>
+        <button (click)="squad.share(untilMorning())" [disabled]="squad.busy()">Till 6 am</button>
+      </div>
+      @if (squad.sharingUntil(); as u) { <p class="sq-fine faint">Sharing until {{ u | date: 'HH:mm' }} · only friends you accepted see you</p> }
+
+      @if (squad.friends().length) {
+        <label class="sq-toggle"><input type="checkbox" [checked]="showFriends()" (change)="showFriends.set(!showFriends())" /> Show friends on the map</label>
+        <div class="sq-list">
+          @for (f of squad.friends(); track f.userId) {
+            <div class="sq-row">
+              <span class="sq-av" [style.background]="friendColor(f.userId)" [class.off]="!f.position">{{ initials(f.name) }}</span>
+              <div class="grow">
+                <b>{{ f.name }} @if (f.position?.simulated) { <span class="sim-badge">Simulated</span> }</b>
+                @if (f.position; as p) { <small>{{ friendAway(p) }} · {{ p.updatedAt | ago }}</small> }
+                @else { <small class="faint">Not sharing right now</small> }
+              </div>
+              @if (f.position) {
+                <button class="btn sm round" (click)="findFriend(f.userId)" [attr.aria-label]="'Show ' + f.name + ' on the map'"><sw-icon name="locate" [size]="16" /></button>
+                <button class="btn sm primary round" (click)="walkToFriend(f.userId)" [disabled]="!walk()" [attr.aria-label]="'Walk to ' + f.name"><sw-icon name="navigation" [size]="16" /></button>
+              }
+            </div>
+          }
+        </div>
+      } @else if (squad.loading()) {
+        <div class="skeleton" style="height: 48px; margin: 12px 0"></div>
+      } @else {
+        <p class="sq-empty">No friends yet. Swap friend codes and you see each other live on the map, then walk to them in one tap.</p>
+      }
+
+      <div class="cta two">
+        <a class="btn light" routerLink="/squad"><sw-icon name="user-plus" [size]="16" /> Add friends
+          @if (squad.incoming().length) { <span class="chip lime">{{ squad.incoming().length }} new</span> }</a>
+        <a class="btn" routerLink="/squad"><sw-icon name="qr-code" [size]="16" /> My code</a>
+      </div>
+    </section>
+  }
 
   @if (person(); as p) {
     <section class="sheet glass" role="dialog" [attr.aria-label]="p.name">

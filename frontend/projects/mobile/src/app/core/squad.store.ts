@@ -8,6 +8,15 @@ import { NativeService } from './native.service';
 
 /** A friend's colour on the map: stable per person, picked from a palette that reads on the dark map. */
 const COLORS = ['#7cc4ff', '#ff9ad5', '#ffb36b', '#b59cff', '#5ef0c0', '#ffd84d', '#ff7a7a', '#8be36b'];
+/** Minutes until 06:00 festival time (capped at 24 h): the "till 6 am" sharing option. */
+export function minutesUntilMorning(): number {
+  const parts = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Bucharest' }).formatToParts(new Date());
+  const h = Number(parts.find((x) => x.type === 'hour')?.value ?? 0), m = Number(parts.find((x) => x.type === 'minute')?.value ?? 0);
+  let mins = (6 * 60 - (h * 60 + m) + 1440) % 1440;
+  if (mins < 30) mins += 1440;
+  return Math.min(1440, mins);
+}
+
 export function friendColor(id: string): string {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
