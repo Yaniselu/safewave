@@ -115,7 +115,7 @@ const NEED: Record<string, (s: OpsScope) => boolean> = {
     .ring { --p: 0; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 11px;
       background: radial-gradient(closest-side, var(--sw-bg-2, #15171c) 78%, transparent 80% 100%), conic-gradient(var(--sw-lime) calc(var(--p) * 1%), var(--sw-surface-2) 0); }
     .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
-    .outline { padding: 10px; position: sticky; top: 12px; }
+    .outline { padding: 10px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
     .outline ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
     .outline button { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px; border-radius: 14px; background: none; border: 1px solid transparent; color: var(--sw-text); cursor: pointer; }
     .outline button:hover { background: var(--sw-surface-2); }
@@ -129,6 +129,7 @@ const NEED: Record<string, (s: OpsScope) => boolean> = {
     .player { padding: 0; overflow: hidden; aspect-ratio: 16 / 10; background: #000; }
     .player video { width: 100%; height: 100%; display: block; background: #000; }
     .novideo { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--sw-text-2); text-align: center; padding: 24px; }
+    .info { padding: 20px 22px; }
     .info .head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
     .info h2 { margin: 2px 0 4px; font-size: 22px; }
     .note { display: flex; gap: 8px; align-items: center; color: var(--sw-text-2); font-size: 13px; margin: 12px 0 0; }
