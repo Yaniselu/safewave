@@ -22,7 +22,7 @@ export interface HBarRow { key: string; label: string; value: number | null; not
   `,
   styles: [`
     .rows { display: flex; flex-direction: column; gap: 8px; }
-    .row { display: grid; grid-template-columns: minmax(90px, 32%) 1fr 64px; gap: 10px; align-items: center; position: relative; font-size: 13px; transition: opacity .15s; }
+    .row { display: grid; grid-template-columns: minmax(110px, 40%) 1fr 64px; gap: 10px; align-items: center; position: relative; font-size: 13px; transition: opacity .15s; }
     .row.dim { opacity: .55; }
     .lbl { color: var(--sw-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .track { height: 14px; position: relative; }

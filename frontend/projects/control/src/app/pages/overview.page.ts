@@ -10,7 +10,7 @@ import { OpsStore } from '../core/ops.store';
 import { InsightCardComponent } from '../ui/insight-card.component';
 import { PulseChartComponent } from '../charts/pulse-chart.component';
 import { ActivityChartComponent } from '../charts/activity-chart.component';
-import { ZonePieComponent } from '../charts/zone-pie.component';
+import { ZoneBarsComponent } from '../charts/zone-bars.component';
 
 type LogWindow = 'ALL' | 1 | 6 | 24;
 const PAGE = 8;
@@ -19,7 +19,7 @@ const PAGE = 8;
   selector: 'sw-overview',
   imports: [
     FestivalMapComponent, IconComponent, NumberTickerComponent, CrowdLegendComponent, TimeAgoPipe, RouterLink, InsightCardComponent,
-    PulseChartComponent, ActivityChartComponent, ZonePieComponent,
+    PulseChartComponent, ActivityChartComponent, ZoneBarsComponent,
   ],
   templateUrl: './overview.page.html',
   styleUrl: './overview.page.scss',

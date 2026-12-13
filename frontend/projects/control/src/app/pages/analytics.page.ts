@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
-  Analytics, ApiService, AuthService, CATEGORY_LABEL, FeedbackSummary, IconComponent, NumberTickerComponent, REQUESTED_TEAM_LABEL, RequestedTeam,
+  Analytics, ApiService, Bucket, AuthService, CATEGORY_LABEL, FeedbackSummary, IconComponent, NumberTickerComponent, REQUESTED_TEAM_LABEL, RequestedTeam,
   RevealDirective, ToastService, errorMessage,
 } from '@sw/shared';
 import { CrowdHeatmapComponent } from '../charts/crowd-heatmap.component';
 import { HBarsComponent, HBarRow } from '../charts/hbars.component';
 import { CATEGORY_ORDER, CATEGORY_SHORT, SERIES, hhmm } from '../charts/palette';
-import { StackedBarsComponent } from '../charts/stacked-bars.component';
+import { ActivityChartComponent } from '../charts/activity-chart.component';
 import { OpsStore } from '../core/ops.store';
 
 const HELP_ORDER = ['UNWELL', 'INJURY', 'LOST_PERSON', 'UNSAFE', 'ACCESSIBILITY', 'OTHER'] as const;
@@ -17,7 +17,7 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
 
 @Component({
   selector: 'sw-analytics',
-  imports: [RouterLink, IconComponent, NumberTickerComponent, StackedBarsComponent, CrowdHeatmapComponent, HBarsComponent, RevealDirective],
+  imports: [RouterLink, IconComponent, NumberTickerComponent, ActivityChartComponent, CrowdHeatmapComponent, HBarsComponent, RevealDirective],
   template: `
     <div class="page">
       <div class="page-title">
@@ -94,18 +94,25 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
 
         <div class="grid two">
           <section class="panel card">
-            <div class="card-head"><h2>Reports over time</h2>
+            <div class="card-head"><h2><sw-icon name="activity" [size]="16" /> When reports and help requests came in</h2>
               <button class="btn ghost sm" (click)="table.set(!table())">{{ table() ? 'Chart' : 'Table' }}</button></div>
+            <div class="legend big-legend">
+              <span><i style="background: var(--sw-lime)"></i>Reports <b>{{ totalReports() }}</b></span>
+              <span><i style="background: var(--sw-coral)"></i>Help requests <b>{{ totalHelp() }}</b></span>
+            </div>
             @if (table()) {
               <div class="tbl scroll-thin"><table class="table">
-                <thead><tr><th>Time</th>@for (k of catOrder; track k) { <th class="num">{{ catShort[k] }}</th> }</tr></thead>
-                <tbody>@for (b of a.reports; track b.at) { <tr><td class="mono">{{ hhmm(b.at) }}</td>@for (k of catOrder; track k) { <td class="num">{{ b.counts[k] ?? 0 }}</td> }</tr> }</tbody>
+                <thead><tr><th>Time</th>@for (k of catOrder; track k) { <th class="num">{{ catShort[k] }}</th> }<th class="num">Help</th></tr></thead>
+                <tbody>@for (b of a.reports; track b.at; let i = $index) { <tr><td class="mono">{{ slotLabel(b.at) }}</td>@for (k of catOrder; track k) { <td class="num">{{ b.counts[k] ?? 0 }}</td> }<td class="num">{{ helpAt(i) }}</td></tr> }</tbody>
               </table></div>
-            } @else { <sw-stacked-bars [buckets]="a.reports" /> }
+            } @else { <sw-activity-chart [reports]="a.reports" [help]="a.help" [height]="210" /> }
           </section>
           <section class="panel card">
-            <div class="card-head"><h2>Help requests over time</h2></div>
-            <sw-stacked-bars [buckets]="a.help" [order]="helpOrder" [labels]="helpShort" [colors]="helpColor" />
+            <div class="card-head"><h2><sw-icon name="list-todo" [size]="16" /> What it was about</h2><span class="sub">{{ rangeText() }}</span></div>
+            <h3 class="mini">Reports</h3>
+            <sw-hbars [data]="reportKinds()" color="var(--sw-lime)" />
+            <h3 class="mini">Help requests</h3>
+            <sw-hbars [data]="helpKinds()" color="var(--sw-coral)" />
           </section>
         </div>
 
@@ -137,6 +144,11 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
     </div>
   `,
   styles: [`
+    .big-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--sw-text-2); margin: -4px 0 8px; }
+    .big-legend span { display: inline-flex; align-items: center; gap: 6px; } .big-legend i { width: 10px; height: 10px; border-radius: 3px; }
+    .big-legend b { color: var(--sw-text); }
+    h3.mini { margin: 4px 0 8px; font-size: 12px; font-weight: 600; color: var(--sw-text-3); text-transform: uppercase; letter-spacing: .06em; }
+    h3.mini:not(:first-of-type) { margin-top: 18px; }
     .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
     .stat { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
     .stat.ai { border-color: rgba(167,139,250,.25); }
@@ -210,6 +222,17 @@ export class AnalyticsPage {
     key: r.category, label: CATEGORY_LABEL[r.category as keyof typeof CATEGORY_LABEL] ?? r.category,
     value: r.avgMinutes != null ? Math.round(r.avgMinutes) : null, note: `${r.resolved} resolved`,
   })).sort((a, b) => (b.value ?? -1) - (a.value ?? -1)));
+  private kinds(buckets: Bucket[] | undefined, labels: Record<string, string>) {
+    const sum: Record<string, number> = {};
+    for (const b of buckets ?? []) for (const [k, v] of Object.entries(b.counts)) sum[k] = (sum[k] ?? 0) + v;
+    const total = Object.values(sum).reduce((a, b) => a + b, 0);
+    return Object.entries(sum).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => ({ key: k, label: labels[k] ?? k, value: v, note: `${Math.round((v / total) * 100)}% of all` }));
+  }
+  readonly reportKinds = computed<HBarRow[]>(() => this.kinds(this.data()?.reports, this.catShort));
+  readonly helpKinds = computed<HBarRow[]>(() => this.kinds(this.data()?.help, this.helpShort));
+  helpAt(i: number) { const b = this.data()?.help[i]; return b ? Object.values(b.counts).reduce((x, y) => x + y, 0) : 0; }
+  slotLabel(at: string) { const d = new Date(at); return (this.data()?.bucketSeconds ?? 0) >= 3600 && (this.data()?.hours ?? 0) !== 6 ? d.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : hhmm(at); }
   readonly hotspots = computed<HBarRow[]>(() => (this.data()?.zoneRanking ?? []).filter((z) => z.reports > 0).slice(0, 8).map((z) => ({ key: z.zoneId, label: z.name, value: z.reports })));
 
   constructor() {

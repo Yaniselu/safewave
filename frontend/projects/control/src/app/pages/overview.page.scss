@@ -106,7 +106,7 @@ a.stat:hover { background: var(--sw-surface-2); border-color: var(--sw-line-stro
 .flag { width: 10px; height: 10px; border-radius: 3px; background: var(--sw-violet); display: inline-block; }
 
 // ---------- 5 · Pie
-.piec sw-zone-pie { flex: 1; justify-content: center; }
+.piec sw-zone-bars { flex: 1; }
 
 // ---------- 6/7 · Signals
 .act, .sig { height: 400px; }

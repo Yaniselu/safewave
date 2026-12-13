@@ -74,8 +74,8 @@
             <div class="bar"><i [style.width.%]="occupancy()" [style.background]="color(occupancy())"></i></div>
           </div>
           <div class="pane light">
-            <b [class.up]="crowdTrend() > 0" [class.down]="crowdTrend() < 0">{{ crowdTrend() > 0 ? '+' : '' }}{{ crowdTrend() }} pts</b>
-            <span>Crowd trend · 5 min</span>
+            <b [class.up]="crowdTrend() > 0" [class.down]="crowdTrend() < 0">{{ crowdTrend() > 0 ? 'Filling up' : crowdTrend() < 0 ? 'Emptying' : 'Steady' }}</b>
+            <span>{{ crowdTrend() > 0 ? '+' : '' }}{{ crowdTrend() }} pts in the last 5 min</span>
           </div>
         </div>
       } @else {
@@ -83,14 +83,18 @@
       }
     </section>
 
-    <!-- 2 · Crowd pulse (lime line over context lines) -->
+    <!-- 2 · How full is it (level over time, on the map's crowd bands) -->
     <section class="panel card pulse">
       <div class="card-head">
-        <h2>Crowd pulse <span class="dot-i" title="Capacity-weighted density; grey lines are individual zones"><sw-icon name="info" [size]="13" /></span></h2>
-        <span class="chip" [class.lime]="!!selectedZone()">{{ selectedZone()?.name ?? 'Festival average' }}</span>
+        <h2><sw-icon name="activity" [size]="16" /> How full is it?</h2>
+        @if (selectedZone(); as z) {
+          <button class="chip lime" (click)="selectZoneById(null)" title="Back to the whole festival">{{ z.name }} <sw-icon name="x" [size]="12" /></button>
+        } @else {
+          <span class="chip" title="Average of all zones, weighted by capacity">Whole festival</span>
+        }
       </div>
       @if (analytics(); as a) {
-        <sw-pulse-chart [series]="a.crowd" [highlight]="selectedZone()?.id ?? null" [weights]="weights()" [height]="176" />
+        <sw-pulse-chart [series]="a.crowd" [highlight]="selectedZone()?.id ?? null" [weights]="weights()" [height]="150" />
       } @else {
         <div class="skeleton" style="height: 176px"></div>
       }
@@ -173,19 +177,20 @@
       </div>
     </section>
 
-    <!-- 5 · Crowd share by zone (tilted polar pie) -->
+    <!-- 5 · Zones right now (fullest first) -->
     <section class="panel card piec">
       <div class="card-head">
-        <h2><sw-icon name="layers" [size]="16" /> Crowd share by zone</h2>
+        <h2><sw-icon name="layers" [size]="16" /> Zones right now</h2>
+        <span class="faint sm">fullest first · click to focus</span>
       </div>
       @if (zones().length) {
-        <sw-zone-pie [zones]="zones()" [selected]="selectedZone()?.id ?? null" (pick)="selectZoneById($event)" />
+        <sw-zone-bars [zones]="zones()" [selected]="selectedZone()?.id ?? null" (pick)="selectZoneById($event)" />
       } @else {
         <div class="skeleton" style="height: 280px"></div>
       }
     </section>
 
-    <!-- 6 · Incoming signals (hatched band) -->
+    <!-- 6 · Incoming signals (columns per time slot) -->
     <section class="panel card act">
       <div class="card-head">
         <h2><sw-icon name="activity" [size]="16" /> Incoming signals</h2>

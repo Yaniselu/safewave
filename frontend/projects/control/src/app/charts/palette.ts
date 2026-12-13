@@ -11,8 +11,6 @@ export const CATEGORY_SHORT: Record<string, string> = {
 };
 export const CATEGORY_COLOR: Record<string, string> = Object.fromEntries(CATEGORY_ORDER.map((c, i) => [c, SERIES[i]]));
 
-/** Muted ink for de-emphasised series (context lines). */
-export const CONTEXT = 'rgba(243, 244, 239, 0.22)';
 
 export function niceMax(v: number): number {
   if (v <= 0) return 1;
@@ -30,8 +28,6 @@ export function hhmm(iso: string): string {
 /** The single "main series" colour (matches --sw-lime). */
 export const LIME = '#d6f33c';
 
-/** Muted, glassy slice colours for part-to-whole charts (largest share first). */
-export const GLASS_SERIES = ['#2f6b4c', '#5b4386', '#2f6f7e', '#8a6b2c', '#7d3a4f', '#4c5a2e', '#4a4f5c'];
 
 let uid = 0;
 /** Unique id for SVG defs (patterns, filters) so two charts on a page never collide. */
@@ -66,3 +62,12 @@ export function smoothPath(pts: [number, number][]): string {
   }
   return d;
 }
+
+/** Crowd levels, the same everywhere (live map, heatmap, pulse, zone bars). Highest first. */
+export const CROWD_BANDS = [
+  { min: 85, key: 'vb', label: 'Very busy', range: '85%+', color: '#ff4d6d' },
+  { min: 70, key: 'cr', label: 'Crowded', range: '70–85%', color: '#ff8a3d' },
+  { min: 40, key: 'bu', label: 'Busy', range: '40–70%', color: '#ffc93d' },
+  { min: 0, key: 'fr', label: 'Free', range: 'under 40%', color: '#2fe09b' },
+] as const;
+export const crowdBand = (pct: number) => CROWD_BANDS.find((b) => pct >= b.min) ?? CROWD_BANDS[3];

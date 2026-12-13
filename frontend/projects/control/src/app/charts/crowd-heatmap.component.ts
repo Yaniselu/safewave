@@ -1,15 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { CROWD_BANDS, crowdBand } from './palette';
 
 export interface HeatSeries { zoneId: string; name: string; points: { at: string; densityPct: number; peakPct?: number }[]; }
 
 /** Crowd levels shared with the map: the same 40 / 70 / 85 % thresholds and colours. */
-const BANDS = [
-  { min: 85, key: 'vb', label: 'Very busy', range: '85%+', color: '#ff4d6d' },
-  { min: 70, key: 'cr', label: 'Crowded', range: '70–85%', color: '#ff8a3d' },
-  { min: 40, key: 'bu', label: 'Busy', range: '40–70%', color: '#ffc93d' },
-  { min: 0, key: 'fr', label: 'Free', range: 'under 40%', color: '#2fe09b' },
-] as const;
-const band = (pct: number) => BANDS.find((b) => pct >= b.min)!;
+const BANDS = CROWD_BANDS;
+const band = crowdBand;
 
 interface Cell { v: number | null; peak: number | null; color: string; alpha: number; }
 interface Row { zoneId: string; name: string; cells: Cell[]; peak: number; peakAt: string; busyMin: number; now: number | null; }
