@@ -126,8 +126,12 @@ public class SquadService {
         // Codes are 8 random characters (31^8); the limit makes guessing pointless anyway.
         limiter.require("friend-add:" + me.id(), 8, 10);
         String code = req.code().trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
-        User other = users.findByFriendCode(code).filter(u -> !u.isDisabled())
-                .orElseThrow(() -> ApiException.notFound("Nobody with that code"));
+        User other = users.findByFriendCode(code).filter(u -> !u.isDisabled()).orElse(null);
+        if (other == null) {
+            // Wrong codes cost more: a handful of typos is fine, trying codes in a loop is not.
+            limiter.require("friend-miss:" + me.id(), 6, 2);
+            throw ApiException.notFound("Nobody with that code");
+        }
         if (other.getId().equals(me.id())) throw ApiException.badRequest("That is your own code");
         List<Map<String, Object>> existing = jdbc.queryForList(
                 "SELECT id, requester_id, status FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)",

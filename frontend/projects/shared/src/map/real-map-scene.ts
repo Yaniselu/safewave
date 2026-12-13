@@ -13,6 +13,13 @@ interface BaseFeature {
 }
 export interface Basemap { features: BaseFeature[] }
 
+/**
+ * Older / budget phones (few cores or little memory): render at a lower pixel ratio and keep the 3D
+ * scene static (no ferris wheel or stage beams), so panning stays smooth.
+ */
+const LOW_END = typeof navigator !== 'undefined'
+  && ((navigator.hardwareConcurrency ?? 8) <= 4 || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 3);
+
 export interface SceneOptions { interactive: boolean; compact: boolean; pitch: number; reducedMotion: boolean }
 export interface SceneCallbacks {
   /** Click (not drag) on the map: ground position and the zone under it, if any. */
@@ -95,7 +102,7 @@ export class FestivalScene {
       dragRotate: opts.interactive,
       pitchWithRotate: opts.interactive,
       fadeDuration: 0,
-      pixelRatio: Math.min(window.devicePixelRatio || 1, opts.compact ? 1.5 : 2),
+      pixelRatio: Math.min(window.devicePixelRatio || 1, LOW_END ? 1.25 : opts.compact ? 1.5 : 2),
     });
     const canvas = this.map.getCanvas();
     canvas.setAttribute('aria-label', `Map of ${f.name}`);
@@ -161,7 +168,7 @@ export class FestivalScene {
       if (this.disposed || !data) return;
       this.whenReady(() => {
         try {
-          const { ground, objects } = m.createSiteLayers(data, !this.opts.reducedMotion);
+          const { ground, objects } = m.createSiteLayers(data, !this.opts.reducedMotion && !LOW_END);
           this.map.addLayer(ground, 'site-mark');
           this.map.addLayer(objects, 'venues');
           this.objects = objects;
