@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { hostWidth } from './measure';
 import { hhmm, smoothPath, svgId } from './palette';
-import { DensitySeries } from './density-lines.component';
+/** One zone's crowd density over time. */
+export interface DensitySeries { zoneId: string; name: string; points: { at: string; densityPct: number }[]; }
 
 /**
  * "Crowd pulse": one lime line (a chosen zone, or the capacity-weighted festival average) over
