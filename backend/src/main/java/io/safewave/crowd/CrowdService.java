@@ -23,7 +23,7 @@ public class CrowdService {
     public record ZoneCrowd(UUID zoneId, int densityPct, CrowdLevel level, int peopleEstimate, int capacity,
                             int trend, CrowdSource source, Instant recordedAt) {}
 
-    public record TrendPoint(Instant at, int densityPct) {}
+    public record TrendPoint(Instant at, int densityPct, int peakPct) {}
 
     @Transactional(readOnly = true)
     public List<ZoneCrowd> current(UUID festivalId) {
@@ -56,24 +56,17 @@ public class CrowdService {
         return out;
     }
 
-    /** Average density per zone in fixed buckets, for trend charts. */
+    /** Average (and peak) density per zone in fixed buckets, for trend charts and heatmaps. */
     @Transactional(readOnly = true)
     public Map<UUID, List<TrendPoint>> trends(UUID festivalId, Instant since, long bucketSeconds) {
         List<Zone> zs = zones.findByFestivalIdOrderBySortOrder(festivalId);
         if (zs.isEmpty()) return Map.of();
-        List<UUID> ids = zs.stream().map(Zone::getId).toList();
         Map<UUID, List<TrendPoint>> out = new LinkedHashMap<>();
-        Map<UUID, TreeMap<Long, int[]>> acc = new HashMap<>();
-        for (CrowdMetric m : metrics.findByZoneIdInAndRecordedAtAfterOrderByRecordedAt(ids, since)) {
-            long bucket = m.getRecordedAt().getEpochSecond() / bucketSeconds * bucketSeconds;
-            int[] sumCount = acc.computeIfAbsent(m.getZoneId(), k -> new TreeMap<>()).computeIfAbsent(bucket, k -> new int[2]);
-            sumCount[0] += m.getDensityPct();
-            sumCount[1]++;
-        }
-        for (UUID id : ids) {
-            List<TrendPoint> pts = new ArrayList<>();
-            acc.getOrDefault(id, new TreeMap<>()).forEach((b, sc) -> pts.add(new TrendPoint(Instant.ofEpochSecond(b), sc[0] / sc[1])));
-            out.put(id, pts);
+        for (Zone z : zs) out.put(z.getId(), new ArrayList<>());
+        for (Object[] row : metrics.bucketed(zs.stream().map(Zone::getId).toList(), since, bucketSeconds)) {
+            List<TrendPoint> pts = out.get((UUID) row[0]);
+            if (pts != null) pts.add(new TrendPoint(Instant.ofEpochSecond(((Number) row[1]).longValue()),
+                    (int) Math.round(((Number) row[2]).doubleValue()), ((Number) row[3]).intValue()));
         }
         return out;
     }

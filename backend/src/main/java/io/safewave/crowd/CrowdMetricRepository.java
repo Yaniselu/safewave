@@ -21,6 +21,18 @@ public interface CrowdMetricRepository extends JpaRepository<CrowdMetric, Long> 
 
     List<CrowdMetric> findByZoneIdInAndRecordedAtAfterOrderByRecordedAt(Collection<UUID> zoneIds, Instant after);
 
+    /** Average and peak density per zone in fixed time buckets, aggregated in the database. */
+    @Query(value = """
+            SELECT zone_id, CAST(FLOOR(EXTRACT(EPOCH FROM recorded_at) / :bucket) * :bucket AS BIGINT) AS b,
+                   AVG(density_pct), MAX(density_pct)
+            FROM crowd_metrics WHERE zone_id IN (:zoneIds) AND recorded_at > :after
+            GROUP BY 1, 2 ORDER BY 2
+            """, nativeQuery = true)
+    List<Object[]> bucketed(Collection<UUID> zoneIds, Instant after, long bucket);
+
+    @Query(value = "SELECT MIN(recorded_at) FROM crowd_metrics WHERE zone_id IN (:zoneIds)", nativeQuery = true)
+    Instant firstReading(Collection<UUID> zoneIds);
+
     @Modifying
     @Query("DELETE FROM CrowdMetric m WHERE m.recordedAt < :before")
     int deleteOlderThan(Instant before);

@@ -73,7 +73,9 @@ export class StackedBarsComponent {
 
   readonly columns = computed(() => {
     const bw = Math.max(3, Math.min(28, this.step() * 0.62));
-    return this.buckets().map((b, i) => {
+    const bs = this.buckets();
+    const multiDay = bs.length > 1 && Date.parse(bs[bs.length - 1].at) - Date.parse(bs[0].at) > 24 * 3600_000;
+    return bs.map((b, i) => {
       const x = this.P.l + this.step() * (i + 0.5);
       let acc = 0;
       const present = this.keys().filter((k) => (b.counts[k] ?? 0) > 0);
@@ -87,7 +89,7 @@ export class StackedBarsComponent {
         return { key: k, d: this.rectPath(x - bw / 2, y0 - (si > 0 ? 2 : 0) - h, bw, h, top ? Math.min(4, h, bw / 2) : 0) };
       });
       const total = Object.values(b.counts).reduce((a, c) => a + c, 0);
-      return { at: b.at, x, segs, total, counts: b.counts, label: hhmm(b.at) };
+      return { at: b.at, x, segs, total, counts: b.counts, label: multiDay ? new Date(b.at).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' + hhmm(b.at) : hhmm(b.at) };
     });
   });
 

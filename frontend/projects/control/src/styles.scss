@@ -20,7 +20,8 @@ html, body { height: 100%; }
 }
 // The round icon in front of a card title (like the reference's card headers).
 .card-head h2 > sw-icon:first-child {
-  width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center;
+  // sw-icon sets display:inline-flex on its host, so centre with flex alignment (place-items would be ignored).
+  width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
   background: var(--sw-surface-3); color: var(--sw-text);
 }
 .grid { display: grid; gap: 16px; }

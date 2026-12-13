@@ -279,6 +279,9 @@ export class ShellComponent implements OnInit {
       { path: '/assistant', label: 'AI assistant', icon: 'sparkles', need: (s) => s.full },
       { path: '/review', label: 'Festival review', icon: 'clipboard-list', need: (s) => s.full },
     ] },
+    { title: 'Learn', items: [
+      { path: '/tutorial', label: 'Tutorial', icon: 'graduation-cap' },
+    ] },
     { title: 'Admin', adminOnly: true, items: [
       { path: '/accounts', label: 'Accounts', icon: 'user-cog', adminOnly: true },
       { path: '/audit', label: 'Audit log', icon: 'scroll-text', adminOnly: true },

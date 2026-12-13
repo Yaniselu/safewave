@@ -95,3 +95,11 @@ Bucla e închisă: participantul raportează, AI-ul corelează, omul decide, iar
 
 **Ce urmează?**
 Integrare cu senzori reali, notificări push de pe server (APNs/FCM), multi-limbă (RO/EN deja în motorul de reguli) și un pilot cu un festival din România în sezonul 2027.
+
+### Cum învață un organizator nou să folosească platforma?
+
+În Control → *Tutorial* există un curs scurt, în 12 capitole, în ordinea în care înveți meseria: autentificare, dashboard, incidente cu triere AI, trimiterea ajutorului, alerte, echipe, închideri și evacuare, lost & found, line-up, analytics și asistentul AI, raportul de final și rolurile. Fiecare capitol are un video înregistrat din aplicația reală și aceiași pași scriși; un click pe un pas sare la momentul respectiv din video. Progresul se salvează pentru fiecare utilizator.
+
+### Cum citește un organizator graficul de aglomerație?
+
+În *Analytics*, graficul *When each zone was crowded* are câte un rând pe zonă și câte un pătrat pe interval, colorat ca pe hartă (liber, aglomerat, foarte aglomerat). Deasupra sunt trei concluzii directe: zona cea mai aglomerată și când, cât timp au stat zonele peste 85% și ora de vârf. Se poate alege 6 h, 24 h, 48 h sau tot evenimentul.

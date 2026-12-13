@@ -26,6 +26,8 @@ export const routes: Routes = [
       { path: 'safety', title: 'Safety · SAFEWAVE Control', loadComponent: () => import('./pages/safety.page').then((m) => m.SafetyPage) },
       { path: 'accounts', title: 'Accounts · SAFEWAVE Control', canActivate: [adminGuard], loadComponent: () => import('./pages/accounts.page').then((m) => m.AccountsPage) },
       { path: 'audit', title: 'Audit log · SAFEWAVE Control', canActivate: [adminGuard], loadComponent: () => import('./pages/audit.page').then((m) => m.AuditPage) },
+      { path: 'tutorial', title: 'Tutorial · SAFEWAVE Control', loadComponent: () => import('./pages/tutorial.page').then((m) => m.TutorialPage) },
+      { path: 'tutorial/:id', title: 'Tutorial · SAFEWAVE Control', loadComponent: () => import('./pages/tutorial.page').then((m) => m.TutorialPage) },
       { path: 'simulation', title: 'Simulation · SAFEWAVE Control', loadComponent: () => import('./pages/simulation.page').then((m) => m.SimulationPage) },
     ],
   },

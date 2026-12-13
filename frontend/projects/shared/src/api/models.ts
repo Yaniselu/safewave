@@ -142,8 +142,8 @@ export interface Overview {
 }
 export interface Bucket { at: string; counts: Record<string, number>; }
 export interface Analytics {
-  hours: number; reports: Bucket[]; help: Bucket[];
-  crowd: { zoneId: string; name: string; points: { at: string; densityPct: number }[] }[];
+  /** 0 = the whole event. */ hours: number; since: string; bucketSeconds: number; reports: Bucket[]; help: Bucket[];
+  crowd: { zoneId: string; name: string; points: { at: string; densityPct: number; peakPct: number }[] }[];
   resolution: { category: string; resolved: number; avgMinutes: number | null }[];
   zoneRanking: { zoneId: string; name: string; reports: number }[];
   teams: { teamId: string; team: string; kind: TeamKind; members: number; busy: number; available: number; offDuty: number; completedLast24h: number }[];

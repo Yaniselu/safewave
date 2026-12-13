@@ -1,5 +1,6 @@
 // Registry of the Lucide icons the apps use (keeps the bundle small).
 import {
+  GraduationCap,
   Box,
   QrCode,
   ScanQrCode,
@@ -199,6 +200,7 @@ export const ICONS: Record<string, IconNode> = {
   'bot': Bot as unknown as IconNode,
   'camera': Camera as unknown as IconNode,
   'check': Check as unknown as IconNode,
+  'graduation-cap': GraduationCap as unknown as IconNode,
   'check-check': CheckCheck as unknown as IconNode,
   'chevron-down': ChevronDown as unknown as IconNode,
   'chevron-left': ChevronLeft as unknown as IconNode,

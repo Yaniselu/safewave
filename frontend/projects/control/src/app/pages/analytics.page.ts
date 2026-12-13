@@ -5,7 +5,7 @@ import {
   Analytics, ApiService, AuthService, CATEGORY_LABEL, FeedbackSummary, IconComponent, NumberTickerComponent, REQUESTED_TEAM_LABEL, RequestedTeam,
   RevealDirective, ToastService, errorMessage,
 } from '@sw/shared';
-import { DensityLinesComponent } from '../charts/density-lines.component';
+import { CrowdHeatmapComponent } from '../charts/crowd-heatmap.component';
 import { HBarsComponent, HBarRow } from '../charts/hbars.component';
 import { CATEGORY_ORDER, CATEGORY_SHORT, SERIES, hhmm } from '../charts/palette';
 import { StackedBarsComponent } from '../charts/stacked-bars.component';
@@ -17,14 +17,14 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
 
 @Component({
   selector: 'sw-analytics',
-  imports: [RouterLink, IconComponent, NumberTickerComponent, StackedBarsComponent, DensityLinesComponent, HBarsComponent, RevealDirective],
+  imports: [RouterLink, IconComponent, NumberTickerComponent, StackedBarsComponent, CrowdHeatmapComponent, HBarsComponent, RevealDirective],
   template: `
     <div class="page">
       <div class="page-title">
         <div><p class="eyebrow">Post-event insight · live</p><h1>Analytics</h1></div>
         <div class="actions">
           <div class="seg" role="tablist" aria-label="Time range">
-            @for (h of [6, 24, 48]; track h) { <button role="tab" [class.on]="hours() === h" (click)="hours.set(h)">{{ h }} h</button> }
+            @for (r of ranges; track r.h) { <button role="tab" [class.on]="hours() === r.h" (click)="hours.set(r.h)">{{ r.label }}</button> }
           </div>
         </div>
       </div>
@@ -34,8 +34,8 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
       @else {
         @let a = data()!;
         <section class="stats">
-          <div class="panel stat"><span class="l">Reports</span><span class="v"><sw-number [value]="totalReports()" /></span><span class="s">last {{ a.hours }} h</span></div>
-          <div class="panel stat"><span class="l">Help requests</span><span class="v"><sw-number [value]="totalHelp()" /></span><span class="s">last {{ a.hours }} h</span></div>
+          <div class="panel stat"><span class="l">Reports</span><span class="v"><sw-number [value]="totalReports()" /></span><span class="s">{{ rangeText() }}</span></div>
+          <div class="panel stat"><span class="l">Help requests</span><span class="v"><sw-number [value]="totalHelp()" /></span><span class="s">{{ rangeText() }}</span></div>
           <div class="panel stat ai"><span class="l"><sw-icon name="sparkles" [size]="13" /> Analyzed by AI</span><span class="v"><sw-number [value]="a.ai.analyzed" /></span>
             <span class="s">{{ a.ai.fallback }} via rule-based fallback</span></div>
           <div class="panel stat ai"><span class="l"><sw-icon name="sparkles" [size]="13" /> Reporter & AI agree</span>
@@ -76,7 +76,7 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
               }
             </div>
             <div class="panel card" swReveal style="--d: 1">
-              <div class="card-head"><h2><sw-icon name="phone-call" [size]="16" /> Who participants call</h2><span class="faint s">last {{ a.hours }} h</span></div>
+              <div class="card-head"><h2><sw-icon name="phone-call" [size]="16" /> Who participants call</h2><span class="faint s">{{ rangeText() }}</span></div>
               <sw-hbars [data]="teamCalls()" color="#d6f33c" />
             </div>
             <div class="panel card resp" swReveal style="--d: 2">
@@ -110,8 +110,8 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
         </div>
 
         <section class="panel card wide">
-          <div class="card-head"><h2>Crowd density by zone</h2><span class="sim-badge">Simulated sensors</span></div>
-          <sw-density-lines [series]="a.crowd" [highlight]="topZones()" />
+          <div class="card-head"><h2>When each zone was crowded</h2><span class="sim-badge">Simulated sensors</span></div>
+          <sw-crowd-heatmap [series]="a.crowd" [from]="a.since" [bucketSeconds]="a.bucketSeconds" />
         </section>
 
         <div class="grid three">
@@ -174,7 +174,9 @@ const HELP_COLOR: Record<string, string> = Object.fromEntries(HELP_ORDER.map((k,
 export class AnalyticsPage {
   readonly store = inject(OpsStore);
   private readonly api = inject(ApiService);
+  readonly ranges = [{ h: 6, label: '6 h' }, { h: 24, label: '24 h' }, { h: 48, label: '48 h' }, { h: 0, label: 'All event' }];
   readonly hours = signal(24);
+  readonly rangeText = computed(() => { const a = this.data(); return !a ? '' : a.hours === 0 ? 'whole event' : `last ${a.hours} h`; });
   readonly data = signal<Analytics | null>(null);
   readonly feedback = signal<FeedbackSummary | null>(null);
   readonly error = signal<string | null>(null);
@@ -204,7 +206,6 @@ export class AnalyticsPage {
   readonly totalHelp = computed(() => (this.data()?.help ?? []).reduce((a, b) => a + Object.values(b.counts).reduce((x, y) => x + y, 0), 0));
   readonly agreement = computed(() => { const ai = this.data()?.ai; return ai && ai.agreed + ai.reclassified > 0 ? Math.round((ai.agreed / (ai.agreed + ai.reclassified)) * 100) : null; });
   /** Highlight the three zones that are busiest right now; the rest stay as context lines. */
-  readonly topZones = computed(() => [...(this.data()?.crowd ?? [])].sort((a, b) => (b.points.at(-1)?.densityPct ?? 0) - (a.points.at(-1)?.densityPct ?? 0)).slice(0, 3).map((s) => s.zoneId));
   readonly resolution = computed<HBarRow[]>(() => (this.data()?.resolution ?? []).map((r) => ({
     key: r.category, label: CATEGORY_LABEL[r.category as keyof typeof CATEGORY_LABEL] ?? r.category,
     value: r.avgMinutes != null ? Math.round(r.avgMinutes) : null, note: `${r.resolved} resolved`,

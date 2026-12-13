@@ -11,6 +11,7 @@ import io.safewave.alert.AlertRepository;
 import io.safewave.common.Priority;
 import io.safewave.crowd.CrowdLevel;
 import io.safewave.crowd.CrowdService;
+import io.safewave.festival.Festival;
 import io.safewave.festival.Zone;
 import io.safewave.festival.ZoneDirectory;
 import io.safewave.festival.ZoneKind;
@@ -50,11 +51,16 @@ public class DashboardService {
     private final ZoneDirectory zones;
     private final TicketService tickets;
     private final FestivalTicketRepository ticketRepo;
+    private final io.safewave.festival.FestivalService festivals;
+    private final io.safewave.crowd.CrowdMetricRepository crowdMetrics;
 
     public DashboardService(AccessService access, ReportRepository reports, ReportEventRepository reportEvents,
                             HelpRequestRepository help, AlertRepository alerts, AiInsightRepository insights, TeamRepository teams,
                             TeamMemberRepository members, InterventionRepository interventions, CrowdService crowd, ZoneDirectory zones,
-                            TicketService tickets, FestivalTicketRepository ticketRepo) {
+                            TicketService tickets, FestivalTicketRepository ticketRepo,
+                            io.safewave.festival.FestivalService festivals, io.safewave.crowd.CrowdMetricRepository crowdMetrics) {
+        this.festivals = festivals;
+        this.crowdMetrics = crowdMetrics;
         this.tickets = tickets;
         this.ticketRepo = ticketRepo;
         this.access = access;
@@ -98,7 +104,7 @@ public class DashboardService {
     public record Organizer(long ticketsTotal, long ticketsVerified, Map<String, Long> helpByTeam, long helpResolved,
                             Long avgHelpResolutionMin, long helpWaitingOver10Min, long helpFromVerified) {}
 
-    public record Analytics(int hours, List<Bucket> reports, List<Bucket> help, List<ZoneTrend> crowd,
+    public record Analytics(int hours, Instant since, long bucketSeconds, List<Bucket> reports, List<Bucket> help, List<ZoneTrend> crowd,
                             List<CategoryResolution> resolution, List<ZoneCount> zoneRanking, List<TeamLoad> teams, AiStats ai,
                             Organizer organizer) {}
 
@@ -227,10 +233,25 @@ public class DashboardService {
         // Field teams get the same charts limited to their own work; festival-wide organiser and AI
         // statistics stay with management.
         OpsScope scope = access.scope(user, festivalId);
-        int hours = Math.clamp(hoursParam, 1, 24);
         Instant now = Instant.now();
-        Instant since = now.minus(hours, ChronoUnit.HOURS);
-        long bucket = hours <= 3 ? 900 : 1800;
+        int hours;
+        Instant since;
+        if (hoursParam <= 0) {
+            // Whole event: from the festival start (or the first recorded data), at most 7 days back.
+            hours = 0;
+            Festival f = festivals.require(festivalId);
+            Instant start = f.getStartsAt() != null && f.getStartsAt().isBefore(now) ? f.getStartsAt() : now.minus(48, ChronoUnit.HOURS);
+            Instant first = crowdMetrics.firstReading(zones.zones(festivalId).stream().map(Zone::getId).toList());
+            if (first != null && first.isAfter(start)) start = first;
+            Instant floor = now.minus(7, ChronoUnit.DAYS);
+            since = start.isBefore(floor) ? floor : start.isAfter(now.minus(1, ChronoUnit.HOURS)) ? now.minus(1, ChronoUnit.HOURS) : start;
+        } else {
+            hours = Math.clamp(hoursParam, 1, 48);
+            since = now.minus(hours, ChronoUnit.HOURS);
+        }
+        // About 24 columns whatever the range: 15 min for 6 h, 1 h for 24 h, 2 h for 48 h.
+        long bucket = hours > 0 && hours <= 3 ? 900 : niceBucket(Duration.between(since, now).toSeconds() / 24);
+        long crowdBucket = hours > 0 && hours <= 3 ? 300 : bucket;
 
         List<Report> rs = reports.findByFestivalSince(festivalId, since).stream().filter(r -> ReportService.visible(scope, r)).toList();
         TreeMap<Long, Map<String, Long>> rb = emptyBuckets(since, now, bucket);
@@ -242,7 +263,7 @@ public class DashboardService {
                 .merge(h.getKind().name(), 1L, Long::sum));
 
         Map<UUID, Zone> zmap = zones.map(festivalId);
-        List<ZoneTrend> trends = crowd.trends(festivalId, since, hours <= 3 ? 300 : 600).entrySet().stream()
+        List<ZoneTrend> trends = crowd.trends(festivalId, since, crowdBucket).entrySet().stream()
                 .map(e -> new ZoneTrend(e.getKey(), zmap.get(e.getKey()).getName(), e.getValue())).toList();
 
         List<CategoryResolution> resolution = reports.resolutionByCategory(festivalId).stream()
@@ -286,8 +307,13 @@ public class DashboardService {
         Organizer organizer = new Organizer(ticketRepo.countByFestivalId(festivalId), ticketRepo.countByFestivalIdAndUserIdIsNotNull(festivalId),
                 byTeamWanted, resolvedHelp.size(), avgHelp, waiting, hs.stream().filter(h -> verified.contains(h.getRequesterId())).count());
 
-        return new Analytics(hours, toBuckets(rb), toBuckets(hb), trends, resolution, ranking, loads,
+        return new Analytics(hours, since, bucket, toBuckets(rb), toBuckets(hb), trends, resolution, ranking, loads,
                 scope.full() ? ai : null, scope.full() ? organizer : null);
+    }
+
+    private static long niceBucket(long target) {
+        for (long b : new long[] {900, 1800, 3600, 7200, 10800, 21600, 43200, 86400}) if (b >= target) return b;
+        return 86400;
     }
 
     private static long floor(Instant t, long bucket) { return t.getEpochSecond() / bucket * bucket; }
