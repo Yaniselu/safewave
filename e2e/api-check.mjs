@@ -69,5 +69,34 @@ check('CSP header present', (headers.get('content-security-policy') ?? '').inclu
 check('no https upgrade over plain http', !B.startsWith('http:') || !(headers.get('content-security-policy') ?? '').includes('upgrade-insecure-requests'));
 check('clickjacking protection', headers.get('x-frame-options') === 'DENY');
 
+// Role-scoped Control: a medic only sees medical work; management sees everything.
+const sScope = await (await s.get(`/api/ops/festivals/${fid}/scope`)).json();
+const mScope = await (await m.get(`/api/ops/festivals/${fid}/scope`)).json();
+check('medic scope is Medical only', !sScope.full && sScope.teams.join() === 'MEDICAL' && sScope.topics.every((t) => t.endsWith('.ops.MEDICAL')), sScope.teams.join());
+check('manager scope is full', mScope.full && mScope.topics.length === 1);
+const medList = await (await s.get(`/api/ops/festivals/${fid}/reports?hours=72`)).json();
+check('medic sees only medical reports', medList.length > 0 && medList.every((r) => r.category === 'MEDICAL' || r.ai?.category === 'MEDICAL' || !!r.assignee), `${medList.length} reports`);
+const allList = await (await m.get(`/api/ops/festivals/${fid}/reports?hours=72`)).json();
+check('manager sees more than the medic', allList.length > medList.length, `${allList.length} vs ${medList.length}`);
+const lostItem = allList.find((r) => r.category === 'LOST_ITEM' && r.ai?.category !== 'MEDICAL' && !r.assignee);
+if (lostItem) check('medic cannot open a lost-item report (404)', (await s.get(`/api/ops/reports/${lostItem.id}`)).status === 404);
+const medHelp = await (await s.get(`/api/ops/festivals/${fid}/help`)).json();
+check('medic sees only medical help requests', medHelp.every((h) => h.requestedTeam === 'MEDICAL' || h.assignedTeam === 'Medical' || h.assignee), `${medHelp.length} requests`);
+check('medic: lost & found refused (403)', (await s.get(`/api/ops/festivals/${fid}/lost-found`)).status === 403);
+check('medic: feedback refused (403)', (await s.get(`/api/ops/festivals/${fid}/feedback`)).status === 403);
+check('medic: AI assistant refused (403)', (await s.post(`/api/ops/festivals/${fid}/ai/assistant`, { question: 'status?' })).status === 403);
+check('medic: festival review refused (403)', (await s.get(`/api/ops/festivals/${fid}/debrief`)).status === 403);
+const sAn = await (await s.get(`/api/ops/festivals/${fid}/analytics?hours=6`)).json();
+check('medic analytics hide organiser & AI stats', sAn.organizer === null && sAn.ai === null && sAn.teams.every((t) => t.kind === 'MEDICAL'));
+check('participant: festival review refused (403)', (await p.get(`/api/ops/festivals/${fid}/debrief`)).status === 403);
+
+// End-of-festival AI review (management).
+const gen = await (await m.post(`/api/ops/festivals/${fid}/debrief`)).json();
+check('review generation starts', gen.state === 'GENERATING' || gen.state === 'READY', gen.state);
+let rv = gen;
+for (let i = 0; i < 90 && rv.state === 'GENERATING'; i++) { await new Promise((r) => setTimeout(r, 2000)); rv = await (await m.get(`/api/ops/festivals/${fid}/debrief`)).json(); }
+check('review ready with recommendations', rv.state === 'READY' && rv.debrief?.recommendations?.length > 0,
+  `${rv.provider}: ${rv.debrief?.recommendations?.length} recs, ${rv.data?.reports?.total} reports, ${rv.data?.lostFound?.lost} lost items`);
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);

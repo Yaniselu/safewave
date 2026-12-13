@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
-import { adminGuard, guestGuard, organizerGuard } from './core/guards';
+import { adminGuard, guestGuard, organizerGuard, scopeGuard } from './core/guards';
+
+const management = scopeGuard((s) => s.full);
 
 export const routes: Routes = [
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./pages/login.page').then((m) => m.LoginPage) },
@@ -15,10 +17,11 @@ export const routes: Routes = [
       { path: 'help', title: 'Help requests · SAFEWAVE Control', loadComponent: () => import('./pages/help.page').then((m) => m.HelpRequestsPage) },
       { path: 'alerts', title: 'Alerts · SAFEWAVE Control', loadComponent: () => import('./pages/alerts.page').then((m) => m.AlertsPage) },
       { path: 'team', title: 'Team · SAFEWAVE Control', loadComponent: () => import('./pages/team.page').then((m) => m.TeamPage) },
-      { path: 'analytics', title: 'Analytics · SAFEWAVE Control', loadComponent: () => import('./pages/analytics.page').then((m) => m.AnalyticsPage) },
-      { path: 'lost-found', title: 'Lost & found · SAFEWAVE Control', loadComponent: () => import('./pages/lost-found.page').then((m) => m.LostFoundOpsPage) },
+      { path: 'analytics', title: 'Analytics · SAFEWAVE Control', canActivate: [management], loadComponent: () => import('./pages/analytics.page').then((m) => m.AnalyticsPage) },
+      { path: 'lost-found', title: 'Lost & found · SAFEWAVE Control', canActivate: [scopeGuard((s) => s.lostFound)], loadComponent: () => import('./pages/lost-found.page').then((m) => m.LostFoundOpsPage) },
       { path: 'vouchers', title: 'Vouchers · SAFEWAVE Control', loadComponent: () => import('./pages/vouchers.page').then((m) => m.VouchersPage) },
-      { path: 'assistant', title: 'AI assistant · SAFEWAVE Control', loadComponent: () => import('./pages/assistant.page').then((m) => m.AssistantPage) },
+      { path: 'assistant', title: 'AI assistant · SAFEWAVE Control', canActivate: [management], loadComponent: () => import('./pages/assistant.page').then((m) => m.AssistantPage) },
+      { path: 'review', title: 'Festival review · SAFEWAVE Control', canActivate: [management], loadComponent: () => import('./pages/debrief.page').then((m) => m.DebriefPage) },
       { path: 'lineup', title: 'Line-up · SAFEWAVE Control', loadComponent: () => import('./pages/lineup.page').then((m) => m.LineupAdminPage) },
       { path: 'safety', title: 'Safety · SAFEWAVE Control', loadComponent: () => import('./pages/safety.page').then((m) => m.SafetyPage) },
       { path: 'accounts', title: 'Accounts · SAFEWAVE Control', canActivate: [adminGuard], loadComponent: () => import('./pages/accounts.page').then((m) => m.AccountsPage) },

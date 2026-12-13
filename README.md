@@ -63,6 +63,8 @@ The AI only advises. **It never dispatches anyone and never lowers a priority a 
 - **Notification centre** (bell in the top bar): every new report, help request, alert, lost & found item, closure and evacuation arrives live with an unread badge. Optional sound for urgent items and desktop notifications when the tab is in the background; clicking one opens the right page. After a dropped connection both apps re-sync on their own.
 - **Lost & found detail**: open any item to see its photo full size, who reported it, where and when, the matched item, and mark it returned, closed or reopened.
 - Responsive down to phones (the sidebar becomes a bottom bar).
+- **Role-scoped access (least privilege)**: management (admins, managers, the Command Center team) sees the whole festival; every other staff member only sees their own team's work. A medic sees medical reports and medical help requests, Security sees crowding and safety, Crowd Operations sees queues, crowding and infrastructure, the Info desk sees lost items and lost & found, and anything assigned to you personally is always visible. Enforced on the server for every list, detail, action, photo and **live event** (each field team has its own WebSocket topic, so a medic's browser never receives a lost-item report); the menu and pages adapt to it. Festival-wide analytics, feedback, the AI assistant and the festival review are for management only.
+- **Festival review (end-of-festival AI report, management only)**: one click reads every incident, help request, lost & found item, alert, closure, crowd peak, team workload and participant rating, then produces what went well, problems and risks, ranked recommendations for next year (area, impact, effort), things worth adding, notes per zone and per team, the busiest hours and data caveats. Generated in the background (Claude, or the rule-based engine without a key), printable as PDF. Advice only; nothing is changed or dispatched.
 - Simulation panel (managers only), clearly labelled **SIMULATED**, for crowd-surge demos.
 - **Line-up control**: live cards per stage, schedule table, one-click delay +5/+15/+30 (optionally cascading to the following sets), delay with a note, cancel/restore, add/edit/delete sets, festival notice banner (info / delay / warning) and "most saved" artists. Every change reaches phones in real time.
 - **Safety**: close a whole zone or a stretch of walkway picked with two clicks on the map (navigation routes around it immediately), list and reopen closures, start/end an **evacuation** (type EVACUATE to confirm).
@@ -134,7 +136,7 @@ All demo accounts have one-tap login on the welcome/login screens.
 | Operations manager | `elena.ops@demo.safewave.app` | `ControlRoom2026!` |
 | Medical staff | `mihai.medic@demo.safewave.app` | `ControlRoom2026!` |
 
-Staff accounts (Mihai) also get the *Tasks* tab in the mobile app. Demo ticket codes: `SW26-DEMO-0001` … `SW26-DEMO-0200` (1–20 are VIP).
+Log in to Control as Mihai to see the **Medical team view** (only medical work), and as Elena for the full view and *Festival review*. Staff accounts (Mihai) also get the *Tasks* tab in the mobile app. Demo ticket codes: `SW26-DEMO-0001` … `SW26-DEMO-0200` (1–20 are VIP).
 
 Turn them off for a real event with `SAFEWAVE_DEMO=false`. The admin password is random and printed once in the logs, unless you set `SAFEWAVE_ADMIN_PASSWORD`.
 

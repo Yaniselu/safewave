@@ -13,6 +13,7 @@ import io.safewave.notification.NotificationKind;
 import io.safewave.notification.NotificationService;
 import io.safewave.realtime.RealtimePublisher;
 import io.safewave.security.AccessService;
+import io.safewave.security.OpsScope;
 import io.safewave.security.AuthUser;
 import io.safewave.security.RateLimiter;
 import io.safewave.team.*;
@@ -107,7 +108,7 @@ public class HelpService {
 
         notifications.notify(user.id(), NotificationKind.HELP_UPDATE, "Help request received",
                 "Our team has your request and will respond as soon as possible. " + EMERGENCY_NOTE, "help", h.getId());
-        realtime.toOps(festivalId, "help.created", toOps(h, Map.of(user.id(), user.name()), tickets.verified(festivalId, List.of(user.id()))));
+        realtime.toOps(festivalId, "help.created", toOps(h, Map.of(user.id(), user.name()), tickets.verified(festivalId, List.of(user.id()))), audience(h));
         alertTeam(h, zone);
         audit.record(user.id(), "help.create", "help_request", h.getId(), req.kind().name());
         return toMine(h);
@@ -128,9 +129,10 @@ public class HelpService {
 
     @Transactional(readOnly = true)
     public List<HelpDtos.OpsHelpRequest> list(AuthUser user, UUID festivalId, HelpStatus status) {
-        access.requireOpsAccess(user, festivalId);
+        OpsScope scope = access.scope(user, festivalId);
         Instant since = Instant.now().minus(24, ChronoUnit.HOURS);
         List<HelpRequest> rows = requests.findForFestival(festivalId, status == null ? List.of(HelpStatus.values()) : List.of(status)).stream()
+                .filter(h -> visible(scope, h))
                 .filter(h -> h.getStatus() != HelpStatus.RESOLVED || h.getCreatedAt().isAfter(since))
                 .sorted(Comparator.comparing((HelpRequest h) -> h.getStatus() == HelpStatus.RESOLVED)
                         .thenComparing(h -> -h.getPriority().ordinal())
@@ -202,14 +204,29 @@ public class HelpService {
 
     private HelpDtos.OpsHelpRequest push(HelpRequest h) {
         HelpDtos.OpsHelpRequest v = toOps(h, names(List.of(h.getRequesterId())), tickets.verified(h.getFestivalId(), List.of(h.getRequesterId())));
-        realtime.toOps(h.getFestivalId(), "help.updated", v);
+        realtime.toOps(h.getFestivalId(), "help.updated", v, audience(h));
         return v;
     }
 
     private HelpRequest requireOps(AuthUser user, UUID id) {
         HelpRequest h = requests.findDetailed(id).orElseThrow(() -> ApiException.notFound("Help request"));
-        if (!access.hasOpsAccess(user, h.getFestivalId())) throw ApiException.notFound("Help request");
+        OpsScope scope = access.scopeOrNull(user, h.getFestivalId());
+        if (scope == null || !visible(scope, h)) throw ApiException.notFound("Help request");
         return h;
+    }
+
+    /** The requested team, the team it was handed to, and the person assigned see a request. */
+    public static boolean visible(OpsScope scope, HelpRequest h) {
+        return scope.seesHelp(h.getRequestedTeam(), h.getAssignedTeam() == null ? null : h.getAssignedTeam().getKind(),
+                h.getAssignee() == null ? null : h.getAssignee().getUser().getId());
+    }
+
+    public static Set<TeamKind> audience(HelpRequest h) {
+        Set<TeamKind> out = EnumSet.noneOf(TeamKind.class);
+        if (h.getRequestedTeam() != null) out.add(h.getRequestedTeam());
+        if (h.getAssignedTeam() != null) out.add(h.getAssignedTeam().getKind());
+        if (h.getAssignee() != null) out.add(h.getAssignee().getTeam().getKind());
+        return out;
     }
 
     private HelpDtos.MyHelpRequest toMine(HelpRequest h) {

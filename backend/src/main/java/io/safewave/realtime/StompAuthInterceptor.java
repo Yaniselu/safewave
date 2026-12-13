@@ -3,6 +3,7 @@ package io.safewave.realtime;
 import io.safewave.security.AccessService;
 import io.safewave.security.AuthUser;
 import io.safewave.security.JwtService;
+import io.safewave.security.OpsScope;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageDeliveryException;
@@ -27,7 +28,7 @@ import java.util.regex.Pattern;
  */
 @Component
 public class StompAuthInterceptor implements ChannelInterceptor {
-    private static final Pattern FESTIVAL_TOPIC = Pattern.compile("^/topic/festival\\.([0-9a-f-]{36})\\.(ops|public)$");
+    private static final Pattern FESTIVAL_TOPIC = Pattern.compile("^/topic/festival\\.([0-9a-f-]{36})\\.(public|ops(?:\\.([A-Z]{2,16}))?)$");
 
     private final JwtService jwt;
     private final AccessService access;
@@ -69,8 +70,10 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         Matcher m = FESTIVAL_TOPIC.matcher(dest);
         if (!m.matches()) throw new MessageDeliveryException("Forbidden");
         UUID festivalId = UUID.fromString(m.group(1));
-        if (m.group(2).equals("ops") && !access.hasOpsAccess(user, festivalId)) {
-            throw new MessageDeliveryException("Forbidden");
+        if (m.group(2).startsWith("ops")) {
+            // Management listens on ".ops"; field staff only on their own team's ".ops.<TEAM>" topic.
+            OpsScope scope = access.scopeOrNull(user, festivalId);
+            if (scope == null || !scope.maySubscribe(m.group(3))) throw new MessageDeliveryException("Forbidden");
         }
     }
 

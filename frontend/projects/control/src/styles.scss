@@ -102,3 +102,14 @@ sw-toasts { left: auto !important; right: 20px !important; top: auto !important;
 .secret { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: rgba(var(--sw-lime-rgb), .08);
   border: 1px dashed rgba(var(--sw-lime-rgb), .45); font: 600 17px var(--sw-font-code); letter-spacing: .04em; color: var(--sw-lime);
   span { flex: 1; word-break: break-all; } }
+
+/* Printing (e.g. the festival review as PDF): drop the app chrome and the dark glass. */
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; }
+  .side, .top, sw-toasts, .toasts { display: none !important; }
+  .shell, .shell.collapsed { display: block !important; padding: 0 !important; }
+  .page, .page * { color: #111 !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; text-shadow: none !important; }
+  .panel, .page li { border: 1px solid #ccc !important; }
+  .page { animation: none !important; }
+}

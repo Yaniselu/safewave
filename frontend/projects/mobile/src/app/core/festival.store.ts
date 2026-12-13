@@ -75,7 +75,7 @@ export class FestivalStore {
   private connect(fid: string) {
     this.realtime.connect();
     this.realtime.unwatchAll();
-    this.realtime.watchFestival(fid, false);
+    this.realtime.watchFestival(fid);
     if (this.wired) return;
     this.wired = true;
     this.realtime.on<ZoneCrowd[]>('crowd.updated').subscribe((e) => this.crowd.set(e.data));

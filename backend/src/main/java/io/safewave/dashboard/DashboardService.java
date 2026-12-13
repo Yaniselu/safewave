@@ -19,6 +19,8 @@ import io.safewave.help.HelpRequestRepository;
 import io.safewave.help.HelpStatus;
 import io.safewave.report.*;
 import io.safewave.security.AccessService;
+import io.safewave.security.OpsScope;
+import io.safewave.help.HelpService;
 import io.safewave.security.AuthUser;
 import io.safewave.team.*;
 import org.springframework.data.domain.PageRequest;
@@ -100,13 +102,25 @@ public class DashboardService {
                             List<CategoryResolution> resolution, List<ZoneCount> zoneRanking, List<TeamLoad> teams, AiStats ai,
                             Organizer organizer) {}
 
+    public record ScopeView(boolean full, List<TeamKind> teams, List<String> topics, List<ReportCategory> reportCategories,
+                            boolean lostFound, boolean insights, boolean manager) {}
+
+    public ScopeView scope(AuthUser user, UUID festivalId) {
+        OpsScope s = access.scope(user, festivalId);
+        return new ScopeView(s.full(), s.teams().stream().sorted().toList(), s.topics(festivalId),
+                s.reportCategories().stream().sorted().toList(), s.lostFound(), s.insights(), user.atLeast(io.safewave.user.Role.MANAGER));
+    }
+
     @Transactional(readOnly = true)
     public Overview overview(AuthUser user, UUID festivalId) {
-        access.requireOpsAccess(user, festivalId);
+        OpsScope scope = access.scope(user, festivalId);
         Instant now = Instant.now();
         Instant dayAgo = now.minus(24, ChronoUnit.HOURS);
-        List<Report> recent = reports.findByFestivalSince(festivalId, dayAgo);
-        List<HelpRequest> helpActive = help.findForFestival(festivalId, HELP_ACTIVE);
+        List<Report> recent = reports.findByFestivalSince(festivalId, dayAgo).stream().filter(r -> ReportService.visible(scope, r)).toList();
+        List<HelpRequest> helpActive = help.findForFestival(festivalId, HELP_ACTIVE).stream().filter(h -> HelpService.visible(scope, h)).toList();
+        // Field teams only count their own work; management sees the whole festival.
+        List<Report> scopedActive = scope.full() ? List.of() : reports.findForOps(festivalId, now.minus(72, ChronoUnit.HOURS)).stream()
+                .filter(r -> r.getStatus().isActive() && ReportService.visible(scope, r)).toList();
         List<TeamMember> staff = members.findByFestival(festivalId);
         Set<UUID> staffUsers = new HashSet<>();
         int available = 0, busy = 0;
@@ -126,9 +140,14 @@ public class DashboardService {
 
         Map<UUID, Integer> activeByZone = new HashMap<>();
         Map<UUID, Integer> helpByZone = new HashMap<>();
-        for (Object[] row : reports.countActiveByZone(festivalId, ACTIVE)) activeByZone.put((UUID) row[0], ((Long) row[1]).intValue());
+        if (scope.full()) {
+            for (Object[] row : reports.countActiveByZone(festivalId, ACTIVE)) activeByZone.put((UUID) row[0], ((Long) row[1]).intValue());
+        } else {
+            for (Report r : scopedActive) if (r.getZoneId() != null) activeByZone.merge(r.getZoneId(), 1, Integer::sum);
+        }
         for (HelpRequest h : helpActive) if (h.getZoneId() != null) helpByZone.merge(h.getZoneId(), 1, Integer::sum);
-        List<AiInsight> openInsights = insights.findTop50ByFestivalIdAndStatusInOrderByCreatedAtDesc(festivalId, List.of(InsightStatus.OPEN));
+        List<AiInsight> openInsights = scope.insights()
+                ? insights.findTop50ByFestivalIdAndStatusInOrderByCreatedAtDesc(festivalId, List.of(InsightStatus.OPEN)) : List.of();
         Set<UUID> flagged = openInsights.stream().map(AiInsight::getZoneId).filter(Objects::nonNull).collect(Collectors.toSet());
 
         List<Zone> zs = zones.zones(festivalId);
@@ -143,23 +162,28 @@ public class DashboardService {
                     z.getCapacity(), activeByZone.getOrDefault(z.getId(), 0), helpByZone.getOrDefault(z.getId(), 0), flagged.contains(z.getId())));
         }
 
-        int open = (int) reports.countByFestivalIdAndStatusIn(festivalId, List.of(ReportStatus.OPEN));
-        int inProgress = (int) reports.countByFestivalIdAndStatusIn(festivalId, List.of(ReportStatus.IN_PROGRESS));
+        int open = scope.full() ? (int) reports.countByFestivalIdAndStatusIn(festivalId, List.of(ReportStatus.OPEN))
+                : (int) scopedActive.stream().filter(r -> r.getStatus() == ReportStatus.OPEN).count();
+        int inProgress = scope.full() ? (int) reports.countByFestivalIdAndStatusIn(festivalId, List.of(ReportStatus.IN_PROGRESS))
+                : (int) scopedActive.stream().filter(r -> r.getStatus() == ReportStatus.IN_PROGRESS).count();
         int urgent = (int) recent.stream().filter(r -> r.getStatus().isActive() && ReportService.effective(r).ordinal() >= Priority.HIGH.ordinal()).count();
         int resolved24 = (int) recent.stream().filter(r -> r.getStatus() == ReportStatus.RESOLVED).count();
-        Double avg = reports.averageResolutionSeconds(festivalId);
+        Double avg = scope.full() ? reports.averageResolutionSeconds(festivalId)
+                : recent.stream().filter(r -> r.getResolvedAt() != null)
+                        .mapToLong(r -> Duration.between(r.getCreatedAt(), r.getResolvedAt()).toSeconds()).average().stream().boxed().findFirst().orElse(null);
         Kpis kpis = new Kpis(open + inProgress, open, inProgress, urgent, helpActive.size(), resolved24,
                 avg == null ? null : Math.round(avg / 60), available + busy, available, busy, attendance, capacity,
-                alerts.findActive(festivalId, now).size(), openInsights.size(), reports.countByFestivalIdAndDuplicateOfIdIsNotNull(festivalId));
+                alerts.findActive(festivalId, now).size(), openInsights.size(),
+                scope.full() ? reports.countByFestivalIdAndDuplicateOfIdIsNotNull(festivalId) : recent.stream().filter(r -> r.getDuplicateOfId() != null).count());
 
         Map<String, Long> cats = new LinkedHashMap<>();
-        for (ReportCategory c : ReportCategory.values()) cats.put(c.name(), 0L);
+        for (ReportCategory c : ReportCategory.values()) if (scope.reportCategories().contains(c)) cats.put(c.name(), 0L);
         recent.forEach(r -> cats.merge((r.getAiCategory() != null ? r.getAiCategory() : r.getCategory()).name(), 1L, Long::sum));
 
-        return new Overview(kpis, rows, cats, activity(festivalId, now.minus(6, ChronoUnit.HOURS), openInsights), "SIMULATED", now);
+        return new Overview(kpis, rows, cats, activity(scope, festivalId, now.minus(6, ChronoUnit.HOURS), openInsights), "SIMULATED", now);
     }
 
-    private List<ActivityItem> activity(UUID festivalId, Instant since, List<AiInsight> openInsights) {
+    private List<ActivityItem> activity(OpsScope scope, UUID festivalId, Instant since, List<AiInsight> openInsights) {
         List<ActivityItem> items = new ArrayList<>();
         List<ReportEvent> evts = reportEvents.findRecentForFestival(festivalId, since,
                 List.of(ReportEventKind.CREATED, ReportEventKind.ASSIGNED, ReportEventKind.STATUS_CHANGED, ReportEventKind.PUBLIC_UPDATE),
@@ -168,7 +192,7 @@ public class DashboardService {
                 .collect(Collectors.toMap(Report::getId, r -> r));
         for (ReportEvent e : evts) {
             Report r = rmap.get(e.getReportId());
-            if (r == null) continue;
+            if (r == null || !ReportService.visible(scope, r)) continue;
             String where = Objects.requireNonNullElse(zones.name(festivalId, r.getZoneId()), "Unknown zone");
             String cat = (r.getAiCategory() != null ? r.getAiCategory() : r.getCategory()).label();
             String title = switch (e.getKind()) {
@@ -182,6 +206,7 @@ public class DashboardService {
             items.add(new ActivityItem("report", title, detail, ReportService.effective(r), "report", r.getId(), e.getCreatedAt()));
         }
         for (HelpRequest h : help.findByFestivalSince(festivalId, since)) {
+            if (!HelpService.visible(scope, h)) continue;
             items.add(new ActivityItem("help", "Help request · " + h.getKind().label(),
                     Objects.requireNonNullElse(zones.name(festivalId, h.getZoneId()), "Location not shared"), h.getPriority(), "help", h.getId(), h.getCreatedAt()));
         }
@@ -199,18 +224,20 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public Analytics analytics(AuthUser user, UUID festivalId, int hoursParam) {
-        access.requireOpsAccess(user, festivalId);
+        // Field teams get the same charts limited to their own work; festival-wide organiser and AI
+        // statistics stay with management.
+        OpsScope scope = access.scope(user, festivalId);
         int hours = Math.clamp(hoursParam, 1, 24);
         Instant now = Instant.now();
         Instant since = now.minus(hours, ChronoUnit.HOURS);
         long bucket = hours <= 3 ? 900 : 1800;
 
-        List<Report> rs = reports.findByFestivalSince(festivalId, since);
+        List<Report> rs = reports.findByFestivalSince(festivalId, since).stream().filter(r -> ReportService.visible(scope, r)).toList();
         TreeMap<Long, Map<String, Long>> rb = emptyBuckets(since, now, bucket);
         rs.forEach(r -> rb.computeIfAbsent(floor(r.getCreatedAt(), bucket), k -> new LinkedHashMap<>())
                 .merge((r.getAiCategory() != null ? r.getAiCategory() : r.getCategory()).name(), 1L, Long::sum));
         TreeMap<Long, Map<String, Long>> hb = emptyBuckets(since, now, bucket);
-        List<HelpRequest> hs = help.findByFestivalSince(festivalId, since);
+        List<HelpRequest> hs = help.findByFestivalSince(festivalId, since).stream().filter(h -> HelpService.visible(scope, h)).toList();
         hs.forEach(h -> hb.computeIfAbsent(floor(h.getCreatedAt(), bucket), k -> new LinkedHashMap<>())
                 .merge(h.getKind().name(), 1L, Long::sum));
 
@@ -221,6 +248,7 @@ public class DashboardService {
         List<CategoryResolution> resolution = reports.resolutionByCategory(festivalId).stream()
                 .map(row -> new CategoryResolution((String) row[0], ((Number) row[1]).longValue(),
                         row[2] == null ? null : Math.round(((Number) row[2]).doubleValue() / 60)))
+                .filter(c -> scope.full() || scope.reportCategories().stream().anyMatch(rc -> rc.name().equals(c.category())))
                 .sorted(Comparator.comparing(CategoryResolution::category)).toList();
 
         Map<UUID, Long> byZone = rs.stream().filter(r -> r.getZoneId() != null).collect(Collectors.groupingBy(Report::getZoneId, Collectors.counting()));
@@ -230,7 +258,7 @@ public class DashboardService {
         Map<UUID, Long> completed = new HashMap<>();
         for (Object[] row : interventions.countCompletedByTeam(festivalId, now.minus(24, ChronoUnit.HOURS))) completed.put((UUID) row[0], (Long) row[1]);
         Map<UUID, List<TeamMember>> byTeam = members.findByFestival(festivalId).stream().collect(Collectors.groupingBy(m -> m.getTeam().getId()));
-        List<TeamLoad> loads = teams.findByFestivalIdOrderByName(festivalId).stream().map(t -> {
+        List<TeamLoad> loads = teams.findByFestivalIdOrderByName(festivalId).stream().filter(t -> scope.full() || scope.teams().contains(t.getKind())).map(t -> {
             List<TeamMember> ms = byTeam.getOrDefault(t.getId(), List.of());
             return new TeamLoad(t.getId(), t.getName(), t.getKind(), ms.size(),
                     (int) ms.stream().filter(m -> m.getStatus() == MemberStatus.BUSY).count(),
@@ -258,7 +286,8 @@ public class DashboardService {
         Organizer organizer = new Organizer(ticketRepo.countByFestivalId(festivalId), ticketRepo.countByFestivalIdAndUserIdIsNotNull(festivalId),
                 byTeamWanted, resolvedHelp.size(), avgHelp, waiting, hs.stream().filter(h -> verified.contains(h.getRequesterId())).count());
 
-        return new Analytics(hours, toBuckets(rb), toBuckets(hb), trends, resolution, ranking, loads, ai, organizer);
+        return new Analytics(hours, toBuckets(rb), toBuckets(hb), trends, resolution, ranking, loads,
+                scope.full() ? ai : null, scope.full() ? organizer : null);
     }
 
     private static long floor(Instant t, long bucket) { return t.getEpochSecond() / bucket * bucket; }

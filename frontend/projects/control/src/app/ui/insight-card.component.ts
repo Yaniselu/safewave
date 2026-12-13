@@ -36,7 +36,7 @@ const KIND_LABEL: Record<InsightView['kind'], string> = { ATTENTION: 'Attention'
       }
       <footer>
         <button class="btn ghost sm" (click)="open.set(!open())"><sw-icon [name]="open() ? 'chevron-up' : 'chevron-down'" [size]="14" /> {{ open() ? 'Hide' : 'Why?' }}</button>
-        <span class="faint prov">{{ i.provider === 'claude' ? 'Claude' : 'Rule engine' }}</span>
+        <span class="faint prov">{{ i.provider?.startsWith('claude') ? 'Claude' : 'Rule engine' }}</span>
         <span class="grow"></span>
         @if (i.status === 'OPEN') {
           @if (i.zoneId) { <a class="btn sm" [routerLink]="['/incidents']" [queryParams]="{ zone: i.zoneId }">View reports</a> }

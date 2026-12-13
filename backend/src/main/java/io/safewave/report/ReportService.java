@@ -10,6 +10,8 @@ import io.safewave.notification.NotificationKind;
 import io.safewave.notification.NotificationService;
 import io.safewave.realtime.RealtimePublisher;
 import io.safewave.security.AccessService;
+import io.safewave.security.OpsScope;
+import io.safewave.team.TeamKind;
 import io.safewave.security.AuthUser;
 import io.safewave.security.RateLimiter;
 import io.safewave.team.DispatchService;
@@ -104,7 +106,7 @@ public class ReportService {
         reports.save(r);
         events.save(ReportEvent.of(r.getId(), user.id(), ReportEventKind.CREATED, "Report received. Our team will review it shortly.", false));
 
-        realtime.toOps(festivalId, "report.created", toOps(r, Map.of(), Map.of(user.id(), user.name())));
+        realtime.toOps(festivalId, "report.created", toOps(r, Map.of(), Map.of(user.id(), user.name())), audience(r));
         eventsBus.publishEvent(new ReportCreatedEvent(r.getId()));
         return toMine(r, events.findByReportIdAndInternalFalseOrderByCreatedAtAsc(r.getId()));
     }
@@ -135,10 +137,11 @@ public class ReportService {
     @Transactional(readOnly = true)
     public List<ReportDtos.OpsReport> list(AuthUser user, UUID festivalId, ReportStatus status, ReportCategory category,
                                            UUID zoneId, Priority minPriority, String query, Integer hours) {
-        access.requireOpsAccess(user, festivalId);
+        OpsScope scope = access.scope(user, festivalId);
         Instant since = Instant.now().minus(hours == null ? 24 : Math.clamp(hours, 1, 72), ChronoUnit.HOURS);
         String q = query == null ? null : query.trim().toLowerCase(Locale.ROOT);
         List<Report> rows = reports.findForOps(festivalId, since).stream()
+                .filter(r -> visible(scope, r))
                 .filter(r -> status == null ? r.getStatus() != ReportStatus.DISMISSED || zoneId != null : r.getStatus() == status)
                 .filter(r -> category == null || r.getCategory() == category || r.getAiCategory() == category)
                 .filter(r -> zoneId == null || zoneId.equals(r.getZoneId()))
@@ -154,6 +157,7 @@ public class ReportService {
     @Transactional(readOnly = true)
     public ReportDtos.OpsReportDetail detail(AuthUser user, UUID id) {
         Report r = requireOps(user, id);
+        OpsScope scope = access.scope(user, r.getFestivalId());
         List<ReportEvent> evts = events.findByReportIdOrderByCreatedAtAsc(id);
         Map<UUID, String> names = names(evts.stream().map(ReportEvent::getActorId).filter(Objects::nonNull).toList());
         List<ReportDtos.EventView> timeline = evts.stream().map(e -> new ReportDtos.EventView(e.getId(), e.getKind(), e.getMessage(),
@@ -162,8 +166,9 @@ public class ReportService {
                 : reports.findByZoneSince(r.getFestivalId(), r.getZoneId(), r.getCreatedAt().minus(45, ChronoUnit.MINUTES)).stream()
                 .filter(x -> !x.getId().equals(r.getId()) && x.getCreatedAt().isBefore(r.getCreatedAt().plus(45, ChronoUnit.MINUTES)))
                 .filter(x -> x.getCategory() == r.getCategory() || x.getAiCategory() == effectiveCategory(r))
+                .filter(x -> visible(scope, x))
                 .limit(10).toList();
-        List<Report> dups = reports.findByDuplicateOfIdOrderByCreatedAtDesc(r.getId());
+        List<Report> dups = reports.findByDuplicateOfIdOrderByCreatedAtDesc(r.getId()).stream().filter(x -> visible(scope, x)).toList();
         return new ReportDtos.OpsReportDetail(toOpsList(List.of(r)).getFirst(), timeline, toOpsList(similar), toOpsList(dups));
     }
 
@@ -257,14 +262,29 @@ public class ReportService {
 
     private ReportDtos.OpsReport pushUpdated(Report r) {
         ReportDtos.OpsReport view = toOpsList(List.of(r)).getFirst();
-        realtime.toOps(r.getFestivalId(), "report.updated", view);
+        realtime.toOps(r.getFestivalId(), "report.updated", view, audience(r));
         return view;
     }
 
     private Report requireOps(AuthUser user, UUID id) {
         Report r = reports.findDetailed(id).orElseThrow(() -> ApiException.notFound("Report"));
-        if (!access.hasOpsAccess(user, r.getFestivalId())) throw ApiException.notFound("Report");
+        OpsScope scope = access.scopeOrNull(user, r.getFestivalId());
+        // Out of scope looks exactly like "does not exist": no hint that the report is there.
+        if (scope == null || !visible(scope, r)) throw ApiException.notFound("Report");
         return r;
+    }
+
+    /** Whether this staff member's team(s) work on this report (or it was assigned to them). */
+    public static boolean visible(OpsScope scope, Report r) {
+        TeamMember a = r.getAssignee();
+        return scope.seesReport(r.getCategory(), r.getAiCategory(), a == null ? null : a.getUser().getId(), a == null ? null : a.getTeam().getKind());
+    }
+
+    /** Field teams that receive live events about this report. */
+    public static Set<TeamKind> audience(Report r) {
+        Set<TeamKind> out = OpsScope.audienceFor(r.getCategory(), r.getAiCategory());
+        if (r.getAssignee() != null) out.add(r.getAssignee().getTeam().getKind());
+        return out;
     }
 
     private static String requireText(String message) {

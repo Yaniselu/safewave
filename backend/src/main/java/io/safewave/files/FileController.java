@@ -40,10 +40,16 @@ public class FileController {
         boolean allowed = file.getOwnerId().equals(me.id());
         if (!allowed && me.isOrganizer()) {
             allowed = reports.findAll((root, q, cb) -> cb.equal(root.get("photoFileId"), id)).stream()
-                    .anyMatch(r -> access.hasOpsAccess(me, r.getFestivalId()));
+                    .anyMatch(r -> {
+                        var scope = access.scopeOrNull(me, r.getFestivalId());
+                        return scope != null && io.safewave.report.ReportService.visible(scope, r);
+                    });
             if (!allowed) {
                 var item = lostFound.findFirstByPhotoFileId(id);
-                allowed = item != null && access.hasOpsAccess(me, item.getFestivalId());
+                if (item != null) {
+                    var scope = access.scopeOrNull(me, item.getFestivalId());
+                    allowed = scope != null && scope.lostFound();
+                }
             }
         }
         if (!allowed) throw ApiException.notFound("File");

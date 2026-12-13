@@ -128,7 +128,7 @@ export class AlertsPage {
       const g = await firstValueFrom(this.api.draftAlert(fid, z));
       this.title.set(g.result.title); this.message.set(g.result.message); this.priority.set(g.result.priority);
       this.aiAssisted.set(true);
-      this.aiNote.set(`Drafted by ${g.provider === 'claude' ? 'Claude' : 'the rule engine'} from live zone data.`);
+      this.aiNote.set(`Drafted by ${g.provider?.startsWith('claude') ? 'Claude' : 'the rule engine'} from live zone data.`);
     } catch (e) { this.toast.error('AI draft unavailable', errorMessage(e)); }
     finally { this.drafting.set(false); }
   }

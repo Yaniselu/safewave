@@ -26,7 +26,7 @@ const EXAMPLES = [
           <div class="q"><span>{{ t.q }}</span></div>
           @if (t.a; as a) {
             <div class="a ai-box">
-              <span class="ai-label"><sw-icon name="sparkles" [size]="12" /> {{ a.provider === 'claude' ? 'Claude' : 'Rule engine' }}{{ a.fallback ? ' · fallback' : '' }}</span>
+              <span class="ai-label"><sw-icon name="sparkles" [size]="12" /> {{ a.provider?.startsWith('claude') ? 'Claude' : 'Rule engine' }}{{ a.fallback ? ' · fallback' : '' }}</span>
               <p class="ans">{{ a.result.answer }}</p>
               @if (a.result.suggestedActions.length) {
                 <span class="lbl">Suggested actions (for you to decide)</span>

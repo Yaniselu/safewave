@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface ClosureRepository extends JpaRepository<Closure, UUID> {
     List<Closure> findByFestivalIdAndEndedAtIsNullOrderByCreatedAt(UUID festivalId);
+
+    List<Closure> findTop200ByFestivalIdOrderByCreatedAtDesc(UUID festivalId);
 }

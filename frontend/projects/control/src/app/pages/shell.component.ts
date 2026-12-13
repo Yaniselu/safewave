@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiService, AuthService, BrandComponent, ClockService, IconComponent, SecureSrcDirective, TimeAgoPipe, ToastService, errorMessage } from '@sw/shared';
+import { ApiService, AuthService, BrandComponent, OpsScope, ClockService, IconComponent, SecureSrcDirective, TimeAgoPipe, ToastService, errorMessage } from '@sw/shared';
 import { OpsStore } from '../core/ops.store';
 
-interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; adminOnly?: boolean; }
+interface NavItem { path: string; label: string; icon: string; badge?: () => number; managerOnly?: boolean; adminOnly?: boolean; need?: (s: OpsScope) => boolean; }
 interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean; }
 
 @Component({
@@ -17,9 +17,9 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
         <div class="brand"><sw-brand [size]="34" sub="Control" /></div>
         <nav aria-label="Main" class="scroll-thin">
           @for (g of groups; track $index) {
-            @if (g.title && (!g.adminOnly || isAdmin())) { <p class="grp label">{{ g.title }}</p> }
+            @if (g.title && (!g.adminOnly || isAdmin()) && groupVisible(g)) { <p class="grp label">{{ g.title }}</p> }
             @for (n of g.items; track n.path) {
-              @if ((!n.managerOnly || isManager()) && (!n.adminOnly || isAdmin())) {
+              @if (visible(n)) {
                 <a [routerLink]="n.path" routerLinkActive="on" [title]="n.label">
                   <span class="ico"><sw-icon [name]="n.icon" [size]="16" /></span><span class="label">{{ n.label }}</span>
                   @if (n.badge && n.badge() > 0) { <b class="badge">{{ n.badge() }}</b> }
@@ -89,7 +89,8 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
             </button>
             @if (menuOpen()) {
               <div class="menu" role="menu">
-                <div class="mrole"><small class="faint">Signed in as</small><b>{{ roleLabel() }}</b></div>
+                <div class="mrole"><small class="faint">Signed in as</small><b>{{ roleLabel() }}</b>
+                  @if (store.scopeLabel()) { <small class="scope" [class.full]="store.full()"><sw-icon [name]="store.full() ? 'eye' : 'shield'" [size]="12" /> {{ store.scopeLabel() }}</small> }</div>
                 <button role="menuitem" (click)="openPassword()"><sw-icon name="key-round" [size]="15" /> Change password</button>
                 <button role="menuitem" (click)="logout()"><sw-icon name="log-out" [size]="15" /> Sign out</button>
               </div>
@@ -198,6 +199,8 @@ interface NavGroup { title: string | null; items: NavItem[]; adminOnly?: boolean
     .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; min-width: 220px; padding: 8px; border-radius: 20px; display: flex; flex-direction: column; gap: 4px;
       background: rgba(26, 27, 29, .9); -webkit-backdrop-filter: var(--sw-glass-blur); backdrop-filter: var(--sw-glass-blur); border: 1px solid var(--sw-line-strong); box-shadow: 0 24px 50px -20px #000; }
     .mrole { display: flex; flex-direction: column; padding: 8px 10px; } .mrole b { font-size: 13.5px; font-weight: 560; }
+    .mrole .scope { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 9px; border-radius: 999px; width: fit-content; background: var(--sw-surface-3); color: var(--sw-text-2); font-size: 11.5px; }
+    .mrole .scope.full { background: rgba(214, 255, 79, .14); color: var(--sw-lime); }
     .menu button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 14px; border: 0; background: var(--sw-surface); cursor: pointer; font-size: 13.5px; }
     .menu button:hover { background: var(--sw-surface-3); }
     .pwerr { color: #ff98aa; font-size: 13px; }
@@ -265,15 +268,16 @@ export class ShellComponent implements OnInit {
     { title: 'Response', items: [
       { path: '/team', label: 'Team', icon: 'users' },
       { path: '/safety', label: 'Safety', icon: 'shield-alert', badge: () => this.store.closures().length + (this.store.evacuation().active ? 1 : 0) },
-      { path: '/lost-found', label: 'Lost & found', icon: 'package-search' },
+      { path: '/lost-found', label: 'Lost & found', icon: 'package-search', need: (s) => s.lostFound },
       { path: '/vouchers', label: 'Vouchers', icon: 'ticket' },
     ] },
     { title: 'Festival', items: [
       { path: '/lineup', label: 'Line-up', icon: 'list-music' },
     ] },
     { title: 'Intelligence', items: [
-      { path: '/analytics', label: 'Analytics', icon: 'bar-chart3' },
-      { path: '/assistant', label: 'AI assistant', icon: 'sparkles' },
+      { path: '/analytics', label: 'Analytics', icon: 'bar-chart3', need: (s) => s.full },
+      { path: '/assistant', label: 'AI assistant', icon: 'sparkles', need: (s) => s.full },
+      { path: '/review', label: 'Festival review', icon: 'clipboard-list', need: (s) => s.full },
     ] },
     { title: 'Admin', adminOnly: true, items: [
       { path: '/accounts', label: 'Accounts', icon: 'user-cog', adminOnly: true },
@@ -282,6 +286,14 @@ export class ShellComponent implements OnInit {
   ];
 
   ngOnInit() { this.store.ensureLoaded(); }
+
+  visible(n: NavItem) {
+    if (n.managerOnly && !this.isManager()) return false;
+    if (n.adminOnly && !this.isAdmin()) return false;
+    if (n.need) { const s = this.store.scope(); return !!s && n.need(s); }
+    return true;
+  }
+  groupVisible(g: NavGroup) { return g.items.some((n) => this.visible(n)); }
 
   initials() {
     return (this.auth.user()?.displayName ?? '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();

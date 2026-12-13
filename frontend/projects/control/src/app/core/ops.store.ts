@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
-  AiStatus, AlertView, ApiService, AuthService, ClosureView, Evacuation, InsightView, LostFoundItem, MapBundle, NoticeLevel, NotificationView, OpsHelpRequest, OpsReport, Overview,
+  AiStatus, AlertView, ApiService, AuthService, ClosureView, Evacuation, InsightView, LostFoundItem, MapBundle, NoticeLevel, NotificationView, OpsHelpRequest, OpsReport, OpsScope, Overview,
   RealtimeService, ToastService, ZoneAttention, ZoneCrowd,
 } from '@sw/shared';
 
@@ -21,6 +21,17 @@ export class OpsStore {
   private readonly router = inject(Router);
 
   readonly bundle = signal<MapBundle | null>(null);
+  /** What this person may see. Null until loaded; the server enforces it on every call anyway. */
+  readonly scope = signal<OpsScope | null>(null);
+  /** Management (Command Center, managers, admins) sees the whole festival. */
+  readonly full = computed(() => this.scope()?.full ?? false);
+  readonly scopeLabel = computed(() => {
+    const s = this.scope();
+    if (!s) return '';
+    if (s.full) return 'Management · full view';
+    const names: Record<string, string> = { MEDICAL: 'Medical', SECURITY: 'Security', OPERATIONS: 'Crowd operations', INFO: 'Info & lost and found' };
+    return s.teams.map((t) => names[t] ?? t).join(' + ') + ' team view';
+  });
   readonly crowd = signal<ZoneCrowd[]>([]);
   readonly overview = signal<Overview | null>(null);
   readonly insights = signal<InsightView[]>([]);
@@ -68,17 +79,29 @@ export class OpsStore {
   readonly openInsights = computed(() => this.insights().filter((i) => i.status === 'OPEN'));
   readonly zoneName = (id: string | null | undefined) => this.zones().find((z) => z.id === id)?.name ?? 'Festival';
 
-  async ensureLoaded(force = false) {
+  private inflight: Promise<void> | null = null;
+
+  /** Loads (once) everything the control room needs; concurrent callers share the same load. */
+  ensureLoaded(force = false): Promise<void> {
+    if (this.inflight && !force) return this.inflight;
+    const p = this.load(force).finally(() => { if (this.inflight === p) this.inflight = null; });
+    this.inflight = p;
+    return p;
+  }
+
+  private async load(force: boolean) {
     const fid = this.festivalId();
     if (!fid) { this.error.set('Your account is not assigned to a festival yet.'); return; }
     if (!force && this.loadedFor === fid && this.bundle()) return;
     this.loading.set(true);
     this.error.set(null);
     try {
+      const scope = await firstValueFrom(this.api.opsScope(fid));
+      this.scope.set(scope);
       const [bundle, overview, insights, ai] = await Promise.all([
         firstValueFrom(this.api.map(fid)),
         firstValueFrom(this.api.overview(fid)),
-        firstValueFrom(this.api.insights(fid)),
+        scope.insights ? firstValueFrom(this.api.insights(fid)) : Promise.resolve([] as InsightView[]),
         firstValueFrom(this.api.aiStatus()).catch(() => null),
       ]);
       this.bundle.set(bundle);
@@ -94,7 +117,7 @@ export class OpsStore {
         title: a.title, detail: a.detail, severity: a.severity, link: a.refType === 'report' ? `/incidents/${a.refId}` : a.refType === 'help' ? '/help' : null, at: a.at,
       })));
       this.loadedFor = fid;
-      this.connect(fid);
+      this.connect(fid, scope.topics);
     } catch {
       this.error.set('Could not load the control room. Check your connection and try again.');
     } finally {
@@ -112,7 +135,7 @@ export class OpsStore {
 
   async refreshInsights() {
     const fid = this.festivalId();
-    if (fid) this.insights.set(await firstValueFrom(this.api.insights(fid)));
+    if (fid && this.scope()?.insights) this.insights.set(await firstValueFrom(this.api.insights(fid)));
   }
 
   markAllSeen() {
@@ -180,10 +203,10 @@ export class OpsStore {
     } catch { /* keep the last state */ }
   }
 
-  private connect(fid: string) {
+  private connect(fid: string, topics: string[]) {
     this.realtime.connect();
     this.realtime.unwatchAll();
-    this.realtime.watchFestival(fid, true);
+    this.realtime.watchFestival(fid, topics);
     if (this.wired) return;
     this.wired = true;
 
@@ -267,6 +290,7 @@ export class OpsStore {
 
   reset() {
     this.bundle.set(null);
+    this.scope.set(null);
     this.overview.set(null);
     this.feed.set([]);
     this.loadedFor = null;

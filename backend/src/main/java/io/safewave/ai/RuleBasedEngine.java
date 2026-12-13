@@ -175,6 +175,184 @@ public class RuleBasedEngine implements AiEngine {
     }
 
     @Override
+    public AiModels.FestivalDebrief debrief(DebriefData d) {
+        List<AiModels.DebriefFinding> good = new ArrayList<>();
+        List<AiModels.DebriefFinding> bad = new ArrayList<>();
+        List<AiModels.DebriefRecommendation> recs = new ArrayList<>();
+        List<String> add = new ArrayList<>();
+        List<String> caveats = new ArrayList<>();
+        DebriefData.Reports r = d.reports();
+        DebriefData.Help h = d.help();
+
+        // ---- reports and resolution
+        long closed = r.resolved() + r.dismissed();
+        if (r.total() > 0) {
+            int pct = (int) Math.round(100.0 * closed / r.total());
+            AiModels.DebriefFinding f = new AiModels.DebriefFinding(pct + "% of reports were closed",
+                    "%d of %d participant reports were resolved or reviewed%s; %d were still open at the time of this review."
+                            .formatted(closed, r.total(), r.avgResolutionMin() != null ? ", in " + r.avgResolutionMin() + " min on average" : "", r.stillOpen()));
+            (pct >= 80 ? good : bad).add(f);
+        }
+        if (r.duplicatesMerged() > 0) {
+            good.add(new AiModels.DebriefFinding("Duplicate reports merged automatically",
+                    r.duplicatesMerged() + (r.duplicatesMerged() == 1 ? " duplicate report was" : " duplicate reports were") + " grouped with an existing one, so teams handled each issue once."));
+        }
+        r.resolutionByCategory().stream().filter(c -> c.avgMinutes() != null && c.resolved() >= 2)
+                .max(Comparator.comparingLong(DebriefData.CategoryTime::avgMinutes)).ifPresent(c -> {
+                    if (c.avgMinutes() >= 20) {
+                        bad.add(new AiModels.DebriefFinding("Slowest to resolve: " + label(c.category()),
+                                "%s reports took %d min on average to close (%d resolved).".formatted(label(c.category()), c.avgMinutes(), c.resolved())));
+                        recs.add(rec("Speed up " + label(c.category()).toLowerCase(Locale.ROOT) + " handling",
+                                "It was the slowest category (" + c.avgMinutes() + " min average). Give it a named owner per shift and a target time.",
+                                areaOf(c.category()), "MEDIUM", "LOW"));
+                    }
+                });
+
+        // ---- zones
+        List<DebriefData.ZoneStat> hot = d.zones().stream().filter(z -> z.reports() + z.helpRequests() > 0)
+                .sorted(Comparator.comparingLong((DebriefData.ZoneStat z) -> z.reports() + 2 * z.helpRequests()).reversed()).toList();
+        List<AiModels.DebriefNote> zoneNotes = new ArrayList<>();
+        for (DebriefData.ZoneStat z : hot.stream().limit(5).toList()) {
+            List<String> parts = new ArrayList<>();
+            if (z.crowding() > 0) parts.add(z.crowding() + " crowding");
+            if (z.queues() > 0) parts.add(z.queues() + " queue");
+            if (z.medical() > 0) parts.add(z.medical() + " medical");
+            if (z.infrastructure() > 0) parts.add(z.infrastructure() + " infrastructure");
+            long shown = z.crowding() + z.queues() + z.medical() + z.infrastructure();
+            String what = parts.isEmpty() ? plural(z.reports(), "report") : String.join(", ", parts) + (shown == 1 ? " report" : " reports");
+            String fix = z.crowding() >= 2 || z.peakDensityPct() >= 85 ? "Widen the entry/exit paths and add a second way out."
+                    : z.queues() >= 2 ? "Add serving points or a second queue lane."
+                    : z.medical() >= 2 ? "Place a first-aid point closer to this area."
+                    : z.infrastructure() >= 2 ? "Plan more facilities and a technician on call here."
+                    : "Keep the current set-up and monitor it.";
+            zoneNotes.add(new AiModels.DebriefNote(z.zone(), "%s, %s, peak density %d%%. %s".formatted(what, plural(z.helpRequests(), "help request"), z.peakDensityPct(), fix)));
+        }
+        if (!hot.isEmpty()) {
+            DebriefData.ZoneStat top = hot.getFirst();
+            bad.add(new AiModels.DebriefFinding("Hotspot: " + top.zone(),
+                    "%s had the most activity: %s and %s (peak density %d%%).".formatted(top.zone(), plural(top.reports(), "report"), plural(top.helpRequests(), "help request"), top.peakDensityPct())));
+        }
+        d.zones().stream().filter(z -> z.peakDensityPct() >= 90).sorted(Comparator.comparingInt(DebriefData.ZoneStat::peakDensityPct).reversed()).limit(2).forEach(z ->
+                recs.add(rec("Reduce peak crowding at " + z.zone(),
+                        "Density peaked at " + z.peakDensityPct() + "% of capacity (" + z.capacity() + " people). Add space, a one-way flow or stagger the line-up around it.",
+                        "Crowd flow", "HIGH", "MEDIUM")));
+        d.zones().stream().filter(z -> z.queues() >= 2).max(Comparator.comparingLong(DebriefData.ZoneStat::queues)).ifPresent(z ->
+                recs.add(rec("More serving points at " + z.zone(), z.queues() + " long-queue reports came from " + z.zone() + ".", "Queues", "MEDIUM", "MEDIUM")));
+        d.zones().stream().filter(z -> z.medical() >= 2).max(Comparator.comparingLong(DebriefData.ZoneStat::medical)).ifPresent(z ->
+                recs.add(rec("First-aid point near " + z.zone(), z.medical() + " medical reports came from " + z.zone() + ".", "Medical", "HIGH", "LOW")));
+        d.zones().stream().filter(z -> z.infrastructure() >= 2).max(Comparator.comparingLong(DebriefData.ZoneStat::infrastructure)).ifPresent(z ->
+                recs.add(rec("More toilets, water and lighting at " + z.zone(), z.infrastructure() + " infrastructure reports came from " + z.zone() + ".", "Infrastructure", "MEDIUM", "MEDIUM")));
+
+        // ---- peak hours
+        d.hours().stream().max(Comparator.comparingLong(x -> x.reports() + x.help())).filter(x -> x.reports() + x.help() >= 3).ifPresent(x -> {
+            bad.add(new AiModels.DebriefFinding("Busiest hour: " + x.hour(), "%d reports and %d help requests arrived in that hour.".formatted(x.reports(), x.help())));
+            recs.add(rec("Schedule extra staff around " + x.hour(), "It was the busiest hour of the festival. Plan the shift change outside it and add field staff.", "Staffing", "MEDIUM", "LOW"));
+        });
+
+        // ---- help
+        if (h.total() > 0) {
+            String t = "%d help requests, %d resolved%s.".formatted(h.total(), h.resolved(), h.avgResolutionMin() != null ? ", " + h.avgResolutionMin() + " min to resolve on average" : "");
+            if (h.slowerThan10Min() > 0) {
+                bad.add(new AiModels.DebriefFinding("Some help requests waited too long", t + " " + h.slowerThan10Min() + " took longer than 10 minutes."));
+                recs.add(rec("Faster help response", h.slowerThan10Min() + " help requests took over 10 minutes. Add roaming responders in the busiest zones and a dispatcher per shift.", "Safety", "HIGH", "MEDIUM"));
+            } else {
+                good.add(new AiModels.DebriefFinding("Help requests were answered quickly", t));
+            }
+        }
+
+        // ---- lost & found
+        DebriefData.LostFound lf = d.lostFound();
+        if (lf.lost() > 0) {
+            int rate = (int) Math.round(100.0 * lf.reunited() / lf.lost());
+            AiModels.DebriefFinding f = new AiModels.DebriefFinding(rate + "% of lost items were reunited",
+                    "%d lost and %d found items were reported; %d were matched with their owner.".formatted(lf.lost(), lf.found(), lf.reunited()));
+            if (rate >= 50) good.add(f);
+            else {
+                bad.add(f);
+                recs.add(rec("Improve lost & found", "Only " + rate + "% of lost items were reunited. Add a second desk near the busiest stage and ask finders to hand items in through the app.",
+                        "Lost & found", "MEDIUM", "LOW"));
+            }
+            if (!lf.commonItems().isEmpty()) add.add("Phone-charging lockers or leashes: most lost items were " + String.join(", ", lf.commonItems().stream().limit(3).toList()) + ".");
+        }
+
+        // ---- feedback
+        DebriefData.Feedback fb = d.feedback();
+        if (fb.responses() > 0 && fb.avgRating() != null) {
+            AiModels.DebriefFinding f = new AiModels.DebriefFinding("Participants rated the festival " + fb.avgRating() + "/5",
+                    "%d participants left feedback%s.".formatted(fb.responses(), fb.avgSafetyRating() != null ? "; feeling of safety " + fb.avgSafetyRating() + "/5" : ""));
+            (fb.avgRating() >= 4 ? good : bad).add(f);
+            if (fb.avgSafetyRating() != null && fb.avgSafetyRating() < 4) {
+                recs.add(rec("Make safety more visible", "Participants rated safety " + fb.avgSafetyRating() + "/5. More visible staff, lighting and signage help.", "Safety", "HIGH", "MEDIUM"));
+            }
+        } else {
+            caveats.add("No participant feedback yet: ask participants to rate the festival in the app at the end.");
+        }
+
+        // ---- safety actions
+        DebriefData.Safety sf = d.safety();
+        if (sf.closures() > 0) {
+            bad.add(new AiModels.DebriefFinding(sf.closures() + " area or walkway closures", "Reasons: " + String.join("; ", sf.closureReasons().stream().limit(4).toList()) + "."));
+        }
+        if (sf.evacuations() > 0) bad.add(new AiModels.DebriefFinding("Evacuation mode was used " + sf.evacuations() + " time(s)", "Review the timeline and the routes participants were sent on."));
+        if (sf.alerts() > 0) good.add(new AiModels.DebriefFinding(sf.alerts() + " alerts kept participants informed", sf.criticalAlerts() + " of them were critical."));
+
+        // ---- teams
+        List<AiModels.DebriefNote> teamNotes = new ArrayList<>();
+        double avgLoad = d.teams().stream().filter(t -> t.members() > 0).mapToDouble(t -> (double) t.assignmentsCompleted() / t.members()).average().orElse(0);
+        for (DebriefData.TeamStat t : d.teams()) {
+            double per = t.members() == 0 ? 0 : (double) t.assignmentsCompleted() / t.members();
+            String note = plural(t.members(), "member") + ", " + plural(t.assignmentsCompleted(), "assignment") + " completed"
+                    + (avgLoad > 0 && per > avgLoad * 1.5 ? ": the busiest team per person. Add staff next year." : avgLoad > 0 && per < avgLoad * 0.5 && t.members() > 1 ? ": light workload. Some staff could cover other teams at peak times." : ".");
+            teamNotes.add(new AiModels.DebriefNote(t.team(), note));
+        }
+
+        // ---- standard additions
+        add.add("A live queue-time display for food and bars, fed by the app's reports.");
+        add.add("A shared, scheduled staffing plan per hour based on this year's peak hours.");
+        if (d.crowdSimulated()) caveats.add("Crowd density values come from a simulated sensor feed in this demo, so peaks are estimates.");
+        if (!d.festivalEnded()) caveats.add("The festival had not ended when this review was generated, so the numbers are partial.");
+        if (r.total() < 10) caveats.add("Few reports were recorded, so trends may not be representative.");
+
+        if (recs.isEmpty()) recs.add(rec("Keep the current set-up", "No zone, category or team stood out in the data.", "Experience", "LOW", "LOW"));
+        if (good.isEmpty()) good.add(new AiModels.DebriefFinding("No major incidents recorded", "The platform recorded no serious incidents."));
+        String headline = bad.size() <= 2 ? d.festival() + " ran smoothly overall, with a few clear things to improve."
+                : d.festival() + " ran with several pressure points that are worth fixing for next year.";
+        String summary = "%d participant reports, %d help requests and %d lost & found items were handled%s. %s%s".formatted(
+                r.total(), h.total(), lf.lost() + lf.found(),
+                hot.isEmpty() ? "" : "; " + hot.getFirst().zone() + " was the busiest zone",
+                fb.avgRating() != null ? "Participants rated it " + fb.avgRating() + "/5. " : "",
+                recs.size() + " recommendations follow, most impactful first.");
+        recs.sort(Comparator.comparingInt(x -> switch (x.impact()) { case "HIGH" -> 0; case "MEDIUM" -> 1; default -> 2; }));
+        return new AiModels.FestivalDebrief(headline, summary, good.stream().limit(6).toList(), bad.stream().limit(8).toList(),
+                recs.stream().limit(10).toList(), zoneNotes, teamNotes, add, caveats);
+    }
+
+    private static String plural(long n, String word) { return n + " " + word + (n == 1 ? "" : "s"); }
+
+    private static AiModels.DebriefRecommendation rec(String title, String why, String area, String impact, String effort) {
+        return new AiModels.DebriefRecommendation(title, why, area, impact, effort);
+    }
+
+    private static String label(String category) {
+        try {
+            return ReportCategory.valueOf(category).label();
+        } catch (IllegalArgumentException e) {
+            return category;
+        }
+    }
+
+    private static String areaOf(String category) {
+        return switch (category) {
+            case "MEDICAL" -> "Medical";
+            case "CROWDED_AREA" -> "Crowd flow";
+            case "LONG_QUEUE" -> "Queues";
+            case "INFRASTRUCTURE" -> "Infrastructure";
+            case "LOST_ITEM" -> "Lost & found";
+            default -> "Experience";
+        };
+    }
+
+    @Override
     public AiModels.FestivalBriefing briefing(OpsSnapshot s) {
         List<OpsSnapshot.ZoneState> attention = attentionZones(s);
         var c = s.counts();

@@ -89,7 +89,7 @@ public class TicketService {
 
     @Transactional(readOnly = true)
     public TicketStats stats(AuthUser user, UUID festivalId) {
-        access.requireOpsAccess(user, festivalId);
+        access.requireFullScope(user, festivalId);
         return new TicketStats(tickets.countByFestivalId(festivalId), tickets.countByFestivalIdAndUserIdIsNotNull(festivalId));
     }
 

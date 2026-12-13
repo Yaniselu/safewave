@@ -10,6 +10,7 @@ import io.safewave.notification.NotificationKind;
 import io.safewave.notification.NotificationService;
 import io.safewave.realtime.RealtimePublisher;
 import io.safewave.security.AccessService;
+import io.safewave.security.OpsScope;
 import io.safewave.security.AuthUser;
 import io.safewave.security.RateLimiter;
 import io.safewave.user.User;
@@ -83,7 +84,7 @@ public class LostFoundService {
         if (photo != null && !photo.isEmpty()) i.setPhotoFileId(images.store(photo, user.id()).getId());
         items.save(i);
         ItemView v = view(i);
-        realtime.toOps(festivalId, "lostfound.created", withReporter(v, user.name()));
+        realtime.toOps(festivalId, "lostfound.created", withReporter(v, user.name()), OpsScope.LOST_FOUND_TEAMS);
         return v;
     }
 
@@ -94,7 +95,7 @@ public class LostFoundService {
 
     @Transactional(readOnly = true)
     public OpsView opsList(AuthUser user, UUID festivalId) {
-        access.requireOpsAccess(user, festivalId);
+        requireLostFound(user, festivalId);
         List<LostFoundItem> all = items.findTop300ByFestivalIdOrderByCreatedAtDesc(festivalId);
         List<LostFoundItem> lost = all.stream().filter(i -> i.getKind() == LostFoundKind.LOST && i.getStatus() == LostFoundStatus.OPEN).toList();
         List<LostFoundItem> found = all.stream().filter(i -> i.getKind() == LostFoundKind.FOUND && i.getStatus() == LostFoundStatus.OPEN).toList();
@@ -129,7 +130,7 @@ public class LostFoundService {
     public void match(AuthUser user, UUID lostId, UUID foundId) {
         LostFoundItem l = items.findById(lostId).orElseThrow(() -> ApiException.notFound("Item"));
         LostFoundItem f = items.findById(foundId).orElseThrow(() -> ApiException.notFound("Item"));
-        access.requireOpsAccess(user, l.getFestivalId());
+        requireLostFound(user, l.getFestivalId());
         if (!l.getFestivalId().equals(f.getFestivalId()) || l.getKind() != LostFoundKind.LOST || f.getKind() != LostFoundKind.FOUND) {
             throw ApiException.badRequest("Match a lost item with a found item from the same festival");
         }
@@ -143,16 +144,21 @@ public class LostFoundService {
         notifications.notify(f.getReporterId(), NotificationKind.SYSTEM, "Thank you!",
                 "The owner of the " + Text.truncate(f.getTitle(), 40) + " you found has been notified.", "lostfound", f.getId());
         audit.record(user.id(), "lostfound.match", "lost_found_item", l.getId(), "found=" + f.getId());
-        realtime.toOps(l.getFestivalId(), "lostfound.updated", Map.of("ids", List.of(l.getId(), f.getId())));
+        realtime.toOps(l.getFestivalId(), "lostfound.updated", Map.of("ids", List.of(l.getId(), f.getId())), OpsScope.LOST_FOUND_TEAMS);
     }
 
     @Transactional
     public ItemView setStatus(AuthUser user, UUID id, LostFoundStatus status) {
         LostFoundItem i = items.findById(id).orElseThrow(() -> ApiException.notFound("Item"));
-        access.requireOpsAccess(user, i.getFestivalId());
+        requireLostFound(user, i.getFestivalId());
         i.setStatus(status);
-        realtime.toOps(i.getFestivalId(), "lostfound.updated", Map.of("ids", List.of(i.getId())));
+        realtime.toOps(i.getFestivalId(), "lostfound.updated", Map.of("ids", List.of(i.getId())), OpsScope.LOST_FOUND_TEAMS);
         return view(i);
+    }
+
+    /** Lost &amp; found is handled by the Info desk and Security (and management). */
+    private void requireLostFound(AuthUser user, UUID festivalId) {
+        if (!access.scope(user, festivalId).lostFound()) throw ApiException.forbidden();
     }
 
     private ItemView view(LostFoundItem i) {

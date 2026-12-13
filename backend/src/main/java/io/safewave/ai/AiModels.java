@@ -77,4 +77,48 @@ public final class AiModels {
             List<String> zonesNeedingAttention,
             @JsonPropertyDescription("Data points used")
             List<String> basedOn) {}
+
+    public record DebriefFinding(
+            @JsonPropertyDescription("Short title of the finding")
+            String title,
+            @JsonPropertyDescription("1-3 sentences explaining it, citing the numbers from the data")
+            String detail) {}
+
+    public record DebriefRecommendation(
+            @JsonPropertyDescription("What to change or add next year, as a short imperative title")
+            String title,
+            @JsonPropertyDescription("Why, citing the evidence from the data")
+            String why,
+            @JsonPropertyDescription("Area: one of Safety, Medical, Crowd flow, Queues, Infrastructure, Lost & found, Communication, Staffing, Experience")
+            String area,
+            @JsonPropertyDescription("HIGH, MEDIUM or LOW: how much it would improve safety or experience")
+            String impact,
+            @JsonPropertyDescription("Rough effort: LOW, MEDIUM or HIGH")
+            String effort) {}
+
+    public record DebriefNote(
+            @JsonPropertyDescription("Zone or team name exactly as in the data")
+            String name,
+            @JsonPropertyDescription("1-2 sentences: what happened there and what to change")
+            String note) {}
+
+    public record FestivalDebrief(
+            @JsonPropertyDescription("One-sentence verdict on the festival from an operations point of view")
+            String headline,
+            @JsonPropertyDescription("Executive summary, 3-5 sentences")
+            String summary,
+            @JsonPropertyDescription("3-6 things that went well, each backed by data")
+            List<DebriefFinding> wentWell,
+            @JsonPropertyDescription("3-8 problems or risks observed, most serious first, each backed by data")
+            List<DebriefFinding> problems,
+            @JsonPropertyDescription("5-10 concrete recommendations for next year, most impactful first")
+            List<DebriefRecommendation> recommendations,
+            @JsonPropertyDescription("Notes for the zones that matter most (hotspots and quiet areas), most important first")
+            List<DebriefNote> zones,
+            @JsonPropertyDescription("Notes per team on workload and response")
+            List<DebriefNote> teams,
+            @JsonPropertyDescription("New things worth adding next year (facilities, services, app features, staff roles)")
+            List<String> addNextYear,
+            @JsonPropertyDescription("Caveats about the data (gaps, simulated values, small samples)")
+            List<String> dataCaveats) {}
 }

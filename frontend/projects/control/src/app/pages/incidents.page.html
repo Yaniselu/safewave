@@ -91,7 +91,7 @@
 
           <section class="ai-box">
             <div class="aih"><span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI triage</span>
-              <span class="faint prov">{{ r.ai.provider === 'claude' ? 'Claude' : r.ai.provider ? 'Rule engine' : '' }}@if (r.ai.analyzedAt) { · {{ r.ai.analyzedAt | ago }} }</span></div>
+              <span class="faint prov">{{ r.ai.provider?.startsWith('claude') ? 'Claude' : r.ai.provider ? 'Rule engine' : '' }}@if (r.ai.analyzedAt) { · {{ r.ai.analyzedAt | ago }} }</span></div>
             @if (r.ai.status === 'PENDING') {
               <p class="faint"><sw-icon name="loader" [size]="14" class="spin" /> Analyzing…</p>
             } @else if (r.ai.status === 'FAILED') {

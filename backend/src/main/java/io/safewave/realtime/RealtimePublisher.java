@@ -5,7 +5,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import io.safewave.security.OpsScope;
+import io.safewave.team.TeamKind;
+
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -20,9 +25,27 @@ public class RealtimePublisher {
 
     public record Envelope(String type, Object data, Instant at) {}
 
-    /** Organizer channel of a festival. */
+    /** Every staff member of a festival: management and all field teams (alerts, closures, line-up...). */
     public void toOps(UUID festivalId, String type, Object data) {
-        send(() -> template.convertAndSend("/topic/festival." + festivalId + ".ops", new Envelope(type, data, Instant.now())));
+        toOps(festivalId, type, data, OpsScope.FIELD_TEAMS);
+    }
+
+    /**
+     * Management plus only the field teams in {@code teams}. Each team has its own topic, so a medic's
+     * browser never even receives a lost-item report (least privilege on the wire, not just in the UI).
+     */
+    public void toOps(UUID festivalId, String type, Object data, Collection<TeamKind> teams) {
+        Envelope env = new Envelope(type, data, Instant.now());
+        String base = "/topic/festival." + festivalId + ".ops";
+        send(() -> {
+            template.convertAndSend(base, env);
+            for (TeamKind t : teams) if (OpsScope.FIELD_TEAMS.contains(t)) template.convertAndSend(base + "." + t.name(), env);
+        });
+    }
+
+    /** Management only (Command Center, managers, admins). */
+    public void toManagement(UUID festivalId, String type, Object data) {
+        toOps(festivalId, type, data, List.of());
     }
 
     /** Everyone following a festival (participants and organizers). */

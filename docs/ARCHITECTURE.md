@@ -64,8 +64,13 @@ STOMP over WebSocket at `/ws`. The JWT goes in the CONNECT frame, never in the U
 | Destination | Who may subscribe | Events |
 |---|---|---|
 | `/topic/festival.{id}.public` | any authenticated user | `alert.published`, `alert.expired`, `crowd.updated`, `lineup.updated`, `lineup.removed`, `festival.notice`, `closure.created`, `closure.ended`, `evacuation` |
-| `/topic/festival.{id}.ops` | organizers of festival `{id}` | `report.*`, `insight.*`, `help.*`, `team.updated`, `member.updated`, `intervention.updated`, `lostfound.*`, `alert.*`, `demo.reset` |
+| `/topic/festival.{id}.ops` | management of festival `{id}` (admins, managers, Command Center) | everything below |
+| `/topic/festival.{id}.ops.{TEAM}` | staff of that team (`MEDICAL`, `SECURITY`, `OPERATIONS`, `INFO`) | only that team's `report.*` / `help.*` (by category, requested and assigned team), `lostfound.*` (Info, Security), crowd-risk `insight.*` (Security, Operations), plus shared events: `alert.*`, `team.*`, `intervention.updated`, line-up, closures, evacuation, `demo.reset` |
 | `/user/queue/notifications` | that user only | `notification`, `squad.location`, `squad.changed` |
+
+Role scoping lives in `security/OpsScope` (computed by `AccessService.scope` from the role and the team memberships on that festival). The same rules filter REST lists and details (out-of-scope items answer 404), protected photos, dashboard KPIs and analytics, and decide which team topics an event is published to (`RealtimePublisher.toOps(festival, type, data, teams)`). Control reads `GET /api/ops/festivals/{id}/scope` only to adapt the menu.
+
+The **festival review** (`debrief/DebriefService`) aggregates the whole festival into `ai/DebriefData` (counts, per-zone and per-hour stats, team workload, anonymous feedback, sanitized report samples) and runs `AiEngine.debrief` on a virtual thread; Control polls `GET /api/ops/festivals/{id}/debrief` and starts it with `POST` (management only, rate limited, audited).
 
 Envelope: `{ "type": "report.created", "data": { … }, "at": "2026-12-12T10:15:00Z" }`. Clients use events to update signals in place; they reconnect automatically (refreshing the access token first) and re-subscribe; the UI shows a Live/Offline indicator.
 

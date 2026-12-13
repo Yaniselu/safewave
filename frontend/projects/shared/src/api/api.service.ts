@@ -128,6 +128,9 @@ export class ApiService {
 
   // ----- organizers
   overview(fid: string) { return this.http.get<M.Overview>(`/api/ops/festivals/${fid}/overview`); }
+  opsScope(fid: string) { return this.http.get<M.OpsScope>(`/api/ops/festivals/${fid}/scope`); }
+  debrief(fid: string) { return this.http.get<M.DebriefView>(`/api/ops/festivals/${fid}/debrief`); }
+  generateDebrief(fid: string) { return this.http.post<M.DebriefView>(`/api/ops/festivals/${fid}/debrief`, {}); }
   analytics(fid: string, hours: number) { return this.http.get<M.Analytics>(`/api/ops/festivals/${fid}/analytics`, { params: { hours } }); }
   opsReports(fid: string, filters: Record<string, string | number | null | undefined> = {}): Observable<M.OpsReport[]> {
     let params = new HttpParams();

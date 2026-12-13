@@ -26,14 +26,18 @@
       @for (i of [1,2,3,4,5]; track i) { <div class="stat skeleton"></div> }
     }
     <div class="strip-actions">
-      <button class="btn" (click)="loadBriefing()" [disabled]="briefingBusy()"><sw-icon name="sparkles" [size]="15" /> {{ briefingBusy() ? 'Summarizing…' : 'AI shift briefing' }}</button>
-      <a class="btn primary" routerLink="/alerts"><sw-icon name="megaphone" [size]="15" /> Publish alert</a>
+      @if (store.full()) {
+        <button class="btn" (click)="loadBriefing()" [disabled]="briefingBusy()"><sw-icon name="sparkles" [size]="15" /> {{ briefingBusy() ? 'Summarizing…' : 'AI shift briefing' }}</button>
+      } @else if (store.scope(); as sc) {
+        <span class="chip scope-chip" title="You see your team's reports and help requests. Management sees the whole festival."><sw-icon name="shield" [size]="13" /> {{ store.scopeLabel() }}</span>
+      }
+      @if (store.scope()?.manager) { <a class="btn primary" routerLink="/alerts"><sw-icon name="megaphone" [size]="15" /> Publish alert</a> }
     </div>
   </section>
 
   @if (briefing(); as b) {
     <section class="ai-box note">
-      <div class="bh"><span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI briefing · {{ b.provider === 'claude' ? 'Claude' : 'rule engine' }} · {{ b.generatedAt | ago }}</span>
+      <div class="bh"><span class="ai-label"><sw-icon name="sparkles" [size]="12" /> AI briefing · {{ b.provider?.startsWith('claude') ? 'Claude' : 'rule engine' }} · {{ b.generatedAt | ago }}</span>
         <button class="btn ghost sm round" (click)="briefing.set(null)" aria-label="Close briefing"><sw-icon name="x" [size]="14" /></button></div>
       <h3>{{ b.result.headline }}</h3>
       <ul>@for (h of b.result.highlights; track $index) { <li>{{ h }}</li> }</ul>
@@ -50,7 +54,7 @@
       <h3>{{ a.result.title }}</h3>
       <p class="sum">{{ a.result.summary }}</p>
       @if (a.result.recommendations.length) { <ul>@for (r of a.result.recommendations; track $index) { <li>{{ r }}</li> }</ul> }
-      <p class="disclaimer">{{ a.provider === 'claude' ? 'Claude' : 'Rule engine' }}{{ a.fallback ? ' (fallback)' : '' }} · suggestion only, a person decides.</p>
+      <p class="disclaimer">{{ a.provider?.startsWith('claude') ? 'Claude' : 'Rule engine' }}{{ a.fallback ? ' (fallback)' : '' }} · suggestion only, a person decides.</p>
     </section>
   }
 
@@ -98,8 +102,8 @@
         <h2>Zone focus</h2>
         <div class="tabs">
           <a class="tl" [routerLink]="['/incidents']" [queryParams]="{ zone: focusId() }">Reports</a>
-          <button class="tl" (click)="analyzeZone()" [disabled]="zoneAiBusy() || !focusId()">{{ zoneAiBusy() ? 'Analyzing…' : 'AI summary' }}</button>
-          <button class="btn primary sm" (click)="draftAlert()" [disabled]="!focusId()">Draft alert</button>
+          @if (store.full()) { <button class="tl" (click)="analyzeZone()" [disabled]="zoneAiBusy() || !focusId()">{{ zoneAiBusy() ? 'Analyzing…' : 'AI summary' }}</button> }
+          @if (store.scope()?.manager) { <button class="btn primary sm" (click)="draftAlert()" [disabled]="!focusId()">Draft alert</button> }
         </div>
       </div>
       @if (focusRow(); as r) {
@@ -209,13 +213,13 @@
       <div class="card-head">
         <h2><sw-icon name="sparkles" [size]="16" /> Signals</h2>
         <div class="seg" role="tablist" aria-label="Signals">
-          <button role="tab" [class.on]="signalsTab() === 'ai'" (click)="signalsTab.set('ai')">AI · {{ store.openInsights().length }}</button>
-          <button role="tab" [class.on]="signalsTab() === 'feed'" (click)="signalsTab.set('feed')">
+          @if (store.scope()?.insights) { <button role="tab" [class.on]="signalsTab() === 'ai'" (click)="signalsTab.set('ai')">AI · {{ store.openInsights().length }}</button> }
+          <button role="tab" [class.on]="signalsTab() === 'feed' || !store.scope()?.insights" (click)="signalsTab.set('feed')">
             <span class="dot" [class.pulse]="store.connection() === 'online'" [style.color]="store.connection() === 'online' ? 'var(--sw-green)' : 'var(--sw-text-3)'"></span> Live
           </button>
         </div>
       </div>
-      @if (signalsTab() === 'ai') {
+      @if (signalsTab() === 'ai' && store.scope()?.insights) {
         <div class="ins-list scroll-thin">
           @for (i of store.openInsights(); track i.id) { <sw-insight-card [insight]="i" /> }
           @empty { <div class="empty"><sw-icon name="circle-check" [size]="24" /><p class="title">Nothing needs attention</p><p>AI watches reports, help requests and crowd trends. Suggestions only, humans decide.</p></div> }

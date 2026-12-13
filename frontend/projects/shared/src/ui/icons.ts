@@ -143,6 +143,9 @@ import {
   MoveUpRight,
   Shield,
   Power,
+  Printer,
+  ThumbsUp,
+  Lightbulb,
   FlameKindling,
   Trophy,
   RotateCw,
@@ -329,4 +332,7 @@ export const ICONS: Record<string, IconNode> = {
   'move-up-right': MoveUpRight as unknown as IconNode,
   'shield': Shield as unknown as IconNode,
   'power': Power as unknown as IconNode,
+  'printer': Printer as unknown as IconNode,
+  'thumbs-up': ThumbsUp as unknown as IconNode,
+  'lightbulb': Lightbulb as unknown as IconNode,
 };

@@ -19,6 +19,7 @@ export class RealtimeService {
   private readonly active = new Map<string, StompSubscription>();
   readonly state = signal<ConnectionState>('offline');
   private readonly resync = new Subject<void>();
+  private readonly recent = new Set<string>();
   private connectedOnce = false;
   /**
    * Fires after every reconnect (not the first connect). Events sent while the socket was down are
@@ -67,9 +68,14 @@ export class RealtimeService {
     this.state.set('offline');
   }
 
-  watchFestival(festivalId: string, ops: boolean) {
+  /**
+   * `opsTopics`: the organizer topics the server said this person may receive (management gets the
+   * whole festival, field staff only their own team's topic). Participants pass none.
+   */
+  watchFestival(festivalId: string, opsTopics: string[] = []) {
     this.subscribe(`/topic/festival.${festivalId}.public`);
-    if (ops) this.subscribe(`/topic/festival.${festivalId}.ops`);
+    const prefix = `/topic/festival.${festivalId}.ops`;
+    opsTopics.filter((t) => t === prefix || t.startsWith(prefix + '.')).forEach((t) => this.subscribe(t));
     this.subscribe('/user/queue/notifications');
   }
 
@@ -95,6 +101,10 @@ export class RealtimeService {
   private doSubscribe(destination: string) {
     if (!this.client || this.active.has(destination)) return;
     const sub = this.client.subscribe(destination, (msg: IMessage) => {
+      // Someone on two teams gets an event shared by both teams twice: deliver it once.
+      if (this.recent.has(msg.body)) return;
+      this.recent.add(msg.body);
+      if (this.recent.size > 64) this.recent.delete(this.recent.values().next().value as string);
       try {
         this.events.next(JSON.parse(msg.body) as Envelope);
       } catch { /* ignore malformed frames */ }

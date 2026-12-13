@@ -60,7 +60,7 @@ public class FeedbackService {
     /** Aggregated and anonymous: organizers never see who wrote which comment. */
     @Transactional(readOnly = true)
     public Summary summary(AuthUser user, UUID festivalId) {
-        access.requireOpsAccess(user, festivalId);
+        access.requireFullScope(user, festivalId);
         List<Feedback> all = repo.findByFestivalIdOrderByCreatedAtDesc(festivalId);
         long[] dist = new long[5];
         all.forEach(f -> dist[f.getRating() - 1]++);

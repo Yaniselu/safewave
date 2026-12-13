@@ -13,6 +13,7 @@ import io.safewave.help.HelpStatus;
 import io.safewave.realtime.RealtimePublisher;
 import io.safewave.report.*;
 import io.safewave.security.AccessService;
+import io.safewave.security.OpsScope;
 import io.safewave.security.AuthUser;
 import io.safewave.security.RateLimiter;
 import org.slf4j.Logger;
@@ -162,7 +163,7 @@ public class AiService {
             if (dup != null) msg.append("; likely the same issue as an earlier report");
             msg.append(". Suggestion only.");
             reportEvents.save(ReportEvent.of(r.getId(), null, ReportEventKind.AI_ANALYZED, msg.toString(), true));
-            realtime.toOps(r.getFestivalId(), "report.updated", reportService.toOpsList(List.of(r)).getFirst());
+            realtime.toOps(r.getFestivalId(), "report.updated", reportService.toOpsList(List.of(r)).getFirst(), ReportService.audience(r));
         });
         checkAttention(p.festivalId(), p.zoneId());
     }
@@ -219,7 +220,7 @@ public class AiService {
                 insight.setKind(InsightKind.ATTENTION);
                 fill(insight, a.severity(), a.title(), a.summary(), a.recommendations(), evidence(ctx, a.basedOn()), res.provider());
                 insights.save(insight);
-                realtime.toOps(festivalId, existing.isPresent() ? "insight.updated" : "insight.created", view(insight));
+                realtime.toOps(festivalId, existing.isPresent() ? "insight.updated" : "insight.created", view(insight), OpsScope.INSIGHT_TEAMS);
             });
         }
     }
@@ -258,7 +259,7 @@ public class AiService {
                                 "source", "SIMULATED sensor feed")),
                         "forecast-model");
                 insights.save(i);
-                realtime.toOps(festivalId, "insight.created", view(i));
+                realtime.toOps(festivalId, "insight.created", view(i), OpsScope.INSIGHT_TEAMS);
             });
         }
     }
@@ -266,7 +267,8 @@ public class AiService {
     // ------------------------------------------------------------------ organizer endpoints
 
     public List<AiDtos.InsightView> listInsights(AuthUser user, UUID festivalId, boolean includeClosed) {
-        access.requireOpsAccess(user, festivalId);
+        // Crowd-risk insights go to management, Security and Crowd Operations; others get an empty list.
+        if (!access.scope(user, festivalId).insights()) return List.of();
         List<InsightStatus> statuses = includeClosed ? List.of(InsightStatus.values()) : List.of(InsightStatus.OPEN, InsightStatus.ACKNOWLEDGED);
         return tx.execute(s -> insights.findTop50ByFestivalIdAndStatusInOrderByCreatedAtDesc(festivalId, statuses).stream().map(this::view).toList());
     }
@@ -274,18 +276,19 @@ public class AiService {
     public AiDtos.InsightView setInsightStatus(AuthUser user, UUID id, InsightStatus status) {
         return tx.execute(s -> {
             AiInsight i = insights.findById(id).orElseThrow(() -> ApiException.notFound("Insight"));
-            if (!access.hasOpsAccess(user, i.getFestivalId())) throw ApiException.notFound("Insight");
+            OpsScope scope = access.scopeOrNull(user, i.getFestivalId());
+            if (scope == null || !scope.insights()) throw ApiException.notFound("Insight");
             i.setStatus(status);
             i.setAcknowledgedBy(user.id());
             audit.record(user.id(), "insight." + status.name().toLowerCase(), "ai_insight", id, null);
             AiDtos.InsightView v = view(i);
-            realtime.toOps(i.getFestivalId(), "insight.updated", v);
+            realtime.toOps(i.getFestivalId(), "insight.updated", v, OpsScope.INSIGHT_TEAMS);
             return v;
         });
     }
 
     public AiDtos.Generated<AiModels.ZoneAssessment> zoneSummary(AuthUser user, UUID festivalId, UUID zoneId) {
-        access.requireOpsAccess(user, festivalId);
+        access.requireFullScope(user, festivalId);
         zones.find(festivalId, zoneId).orElseThrow(() -> ApiException.notFound("Zone"));
         return cached("zone:" + zoneId, 20, () -> {
             limiter.require("ai:" + user.id(), 20, 20);
@@ -295,7 +298,7 @@ public class AiService {
     }
 
     public AiDtos.Generated<AiModels.AssistantAnswer> ask(AuthUser user, UUID festivalId, String question) {
-        access.requireOpsAccess(user, festivalId);
+        access.requireFullScope(user, festivalId);
         String q = Text.cleanLine(question);
         if (q == null) throw ApiException.badRequest("Ask a question");
         limiter.require("ai:" + user.id(), 20, 20);
@@ -317,7 +320,7 @@ public class AiService {
     }
 
     public AiDtos.Generated<AiModels.FestivalBriefing> briefing(AuthUser user, UUID festivalId) {
-        access.requireOpsAccess(user, festivalId);
+        access.requireFullScope(user, festivalId);
         return cached("briefing:" + festivalId, 30, () -> {
             limiter.require("ai:" + user.id(), 20, 20);
             OpsSnapshot snapshot = tx.execute(s -> snapshot(festivalId));
@@ -325,8 +328,13 @@ public class AiService {
         });
     }
 
+    /** End-of-festival review (the caller checks access and runs it off the request thread). */
+    public Result<AiModels.FestivalDebrief> debrief(DebriefData data) {
+        return run(e -> e.debrief(data));
+    }
+
     public List<CrowdForecastService.ZoneForecast> forecast(AuthUser user, UUID festivalId) {
-        access.requireOpsAccess(user, festivalId);
+        access.requireOpsAccess(user, festivalId);   // crowd estimates only: useful to every team
         return forecasts.forecast(festivalId, tx.execute(s -> activeByZone(festivalId)));
     }
 

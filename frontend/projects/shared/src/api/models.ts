@@ -229,3 +229,41 @@ export interface CheckInResult { streak: number; points: number; credited: numbe
 export interface SpinResult { index: number; sliceId: string; won: boolean; credited: number; message: string; voucher: Voucher | null; badges: BadgeEarned[]; state: RewardsState; }
 export interface PurchaseResult { item: string; voucher: Voucher | null; badges: BadgeEarned[]; state: RewardsState; }
 export interface RedeemResult { valid: boolean; item: string; holder: string; message: string; redeemedAt: string | null; }
+
+export type TeamKindName = 'COMMAND' | 'MEDICAL' | 'SECURITY' | 'OPERATIONS' | 'INFO';
+/** What this staff member may see in Control (enforced by the server on every call). */
+export interface OpsScope {
+  full: boolean; teams: TeamKindName[]; topics: string[]; reportCategories: string[];
+  lostFound: boolean; insights: boolean; manager: boolean;
+}
+
+export interface DebriefCount { name: string; count: number; }
+export interface DebriefZoneStat {
+  zone: string; kind: string; capacity: number; peakDensityPct: number; avgDensityPct: number; reports: number; medical: number;
+  crowding: number; queues: number; infrastructure: number; helpRequests: number; lostItems: number; closures: number; alerts: number;
+}
+export interface DebriefData {
+  festival: string; location: string; startsAt: string; endsAt: string; generatedAt: string; festivalEnded: boolean;
+  reports: { total: number; resolved: number; dismissed: number; stillOpen: number; duplicatesMerged: number; avgResolutionMin: number | null;
+    highOrCritical: number; byCategory: DebriefCount[]; resolutionByCategory: { category: string; resolved: number; avgMinutes: number | null }[] };
+  help: { total: number; resolved: number; unresolved: number; avgResolutionMin: number | null; slowerThan10Min: number; byKind: DebriefCount[]; byTeam: DebriefCount[] };
+  lostFound: { lost: number; found: number; reunited: number; stillOpen: number; commonItems: string[] };
+  feedback: { responses: number; avgRating: number | null; avgSafetyRating: number | null; ratingDistribution: number[] };
+  zones: DebriefZoneStat[]; hours: { hour: string; reports: number; help: number }[];
+  safety: { alerts: number; criticalAlerts: number; alertTitles: string[]; closures: number; closureReasons: string[]; evacuations: number };
+  teams: { team: string; kind: string; members: number; assignmentsCompleted: number }[];
+  ai: { reportsAnalyzed: number; reclassified: number; insights: number };
+  crowdSimulated: boolean;
+}
+export interface DebriefFinding { title: string; detail: string; }
+export interface DebriefRecommendation { title: string; why: string; area: string; impact: 'HIGH' | 'MEDIUM' | 'LOW' | string; effort: string; }
+export interface DebriefNote { name: string; note: string; }
+export interface FestivalDebrief {
+  headline: string; summary: string; wentWell: DebriefFinding[]; problems: DebriefFinding[]; recommendations: DebriefRecommendation[];
+  zones: DebriefNote[]; teams: DebriefNote[]; addNextYear: string[]; dataCaveats: string[];
+}
+export interface DebriefView {
+  state: 'NONE' | 'GENERATING' | 'READY' | 'FAILED'; debrief: FestivalDebrief | null; provider: string | null; fallback: boolean;
+  generatedAt: string | null; startedAt: string | null; error: string | null; data: DebriefData | null;
+  stats: { reports: number; help: number; lostFound: number; feedback: number; alerts: number; closures: number; zones: number; teams: number } | null;
+}

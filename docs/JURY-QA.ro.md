@@ -32,7 +32,11 @@ Un singur container duce un festival mediu (câteva zeci de mii de participanți
 - Content-Security-Policy strictă: niciun script inline, nicio sursă externă.
 - Fiecare cerere e verificată pe rol **și** pe festival. Un manager de la alt festival primește 403.
 - Pozele sunt re-codate pe server, deci datele GPS din EXIF dispar. Locația precisă din cererile de ajutor se șterge la 24 h după rezolvare.
-- Avem 22 de verificări automate de autorizare care rulează în CI.
+- Acces pe roluri: fiecare echipă vede doar ce ține de ea, doar conducerea vede tot.
+- Avem 41 de verificări automate pe API și autorizare (inclusiv accesul pe roluri) care rulează în CI.
+
+**Un medic vede tot ce se întâmplă în festival?**
+Nu. Fiecare membru al staff-ului vede doar ce ține de echipa lui: medicul vede rapoartele medicale și cererile de ajutor pentru medici, Security vede aglomerația și siguranța, Operations cozile și infrastructura, Info desk-ul obiectele pierdute. Ce ți-a fost atribuit ție vezi mereu. Doar conducerea (manageri, admini, Command Center) vede tot. Regula e aplicată pe server la fiecare listă, detaliu, poză și chiar la evenimentele live: fiecare echipă are canalul ei WebSocket, deci browserul medicului nici nu primește un raport de obiect pierdut.
 
 **Unde e cheia API pentru AI?**
 Doar pe server, ca variabilă de mediu. Frontend-ul nu vede niciodată vreo cheie. Asta e o regulă din brief și am respectat-o.
@@ -44,6 +48,9 @@ Textul participanților e marcat explicit ca date neîncrezute în prompt. Răsp
 
 **Unde e AI-ul „real"?**
 Clasificare automată, detectare de rapoarte similare/duplicate, prioritate sugerată, alerte de atenție când se adună rapoarte într-o zonă, prognoză de aglomerare, rezumate pe zonă, draft de alertă publică, briefing și un asistent care răspunde în limbaj natural pe baza datelor live. Cu cheia Claude rulează pe Claude; fără cheie, un motor de reguli transparent face aceleași lucruri. UI-ul arată mereu ce motor a răspuns.
+
+**Ce face organizatorul la final de festival?**
+În Control → *Festival review*, un click: AI-ul citește toate incidentele, cererile de ajutor, lost & found, alertele, închiderile, vârfurile de aglomerație, încărcarea echipelor și feedback-ul, apoi scrie ce a mers bine, ce probleme au fost și recomandări ordonate după impact pentru anul următor (de exemplu un punct de prim ajutor lângă Main Stage, mai multe puncte de servire la Food Corner, staff în plus la ora de vârf). Se poate printa ca PDF. Doar conducerea îl vede, iar AI-ul doar recomandă.
 
 **Și dacă AI-ul greșește?**
 AI-ul doar **recomandă**. Nu trimite pe nimeni, nu publică alerte și nu scade priorități. Fiecare sugestie arată nivelul de încredere, raționamentul și rapoartele pe care s-a bazat, iar omul confirmă sau respinge. Asta e intenționat: în siguranță, un răspuns sigur pe el dar greșit e mai periculos decât lipsa răspunsului.

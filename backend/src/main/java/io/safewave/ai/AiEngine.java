@@ -17,4 +17,7 @@ public interface AiEngine {
     AiModels.AlertDraft draftAlert(AiModels.ZoneContext zone);
 
     AiModels.FestivalBriefing briefing(OpsSnapshot snapshot);
+
+    /** End-of-festival review: what went well, what went wrong, what to change next year. */
+    AiModels.FestivalDebrief debrief(DebriefData data);
 }
