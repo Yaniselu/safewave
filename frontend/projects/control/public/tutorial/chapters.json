@@ -33,7 +33,7 @@
               "point": "input[type=password]"
             }
           ],
-          "at": 11.4
+          "at": 11.5
         },
         {
           "text": "For the demo, tap a ready-made account. Elena is the operations manager and can see everything.",
@@ -48,10 +48,10 @@
               "wait": 1800
             }
           ],
-          "at": 20.2
+          "at": 20.3
         },
         {
-          "text": "The menu on the left groups the work: live response at the top, then Response, Festival and Intelligence.",
+          "text": "The menu on the left groups the work: live response at the top, then Response, Festival, Intelligence, and Learn where this course lives.",
           "actions": [
             {
               "point": "nav >> text=Dashboard"
@@ -69,7 +69,7 @@
               "point": "nav >> text=Analytics"
             }
           ],
-          "at": 28.8
+          "at": 29
         },
         {
           "text": "Red numbers are open work: incidents and help requests that still need a person.",
@@ -84,7 +84,7 @@
               "point": "nav >> text=Help requests"
             }
           ],
-          "at": 43.8
+          "at": 46
         },
         {
           "text": "Top bar: search, the festival clock and live connection, notifications, and your account menu.",
@@ -105,12 +105,12 @@
               "point": "text=Elena Ionescu"
             }
           ],
-          "at": 53.7
+          "at": 55.8
         }
       ],
       "video": "getting-started.mp4",
       "poster": "getting-started.jpg",
-      "duration": 70
+      "duration": 71
     },
     {
       "id": "dashboard",
@@ -141,7 +141,53 @@
           "at": 4.9
         },
         {
-          "text": "The live map colours each zone by crowd level: green is free, yellow busy, orange crowded, red very busy.",
+          "text": "How full is it? tells you in words how full the festival is, and whether it went up or down in the last 30 minutes.",
+          "actions": [
+            {
+              "point": "sw-pulse-chart .sum"
+            },
+            {
+              "wait": 1400
+            }
+          ],
+          "at": 21.1
+        },
+        {
+          "text": "The line sits on the same coloured bands as the map: green free, yellow busy, orange crowded, red very busy. Hover to see any moment.",
+          "actions": [
+            {
+              "point": "sw-pulse-chart svg"
+            },
+            {
+              "wait": 600
+            },
+            {
+              "hoverAt": "sw-pulse-chart svg",
+              "fx": 0.55
+            },
+            {
+              "wait": 1400
+            }
+          ],
+          "at": 31.6
+        },
+        {
+          "text": "Zones right now lists every zone, fullest first. The arrow shows if it is filling up or emptying. Click one to focus it.",
+          "actions": [
+            {
+              "scrollTo": "sw-zone-bars"
+            },
+            {
+              "click": "sw-zone-bars .rows button"
+            },
+            {
+              "wait": 1600
+            }
+          ],
+          "at": 45.2
+        },
+        {
+          "text": "The live map colours each zone the same way. AI attention cards are only suggestions: a person always decides.",
           "actions": [
             {
               "scrollTo": "text=Live map"
@@ -150,51 +196,27 @@
               "wait": 2200
             }
           ],
-          "at": 20.5
+          "at": 56.7
         },
         {
-          "text": "Incoming signals is the live feed: new reports, help requests and AI attention cards arrive here without reloading.",
+          "text": "Incoming signals shows reports and help requests per time slot, and names the busiest moment above the chart.",
           "actions": [
             {
-              "scrollTo": "text=Incoming signals"
+              "scrollTo": "sw-activity-chart"
             },
             {
               "wait": 2000
-            }
-          ],
-          "at": 29.4
-        },
-        {
-          "text": "An AI card is only a suggestion. It explains why it appeared, and a person always decides what to do.",
-          "actions": [
-            {
-              "point": "text=Main Stage projected"
-            },
-            {
-              "wait": 1600
-            }
-          ],
-          "at": 38.3
-        },
-        {
-          "text": "The incident log at the bottom lists everything in order, with filters and paging.",
-          "actions": [
-            {
-              "scrollTo": "text=Incident log"
-            },
-            {
-              "wait": 1800
             },
             {
               "scrollY": 0
             }
           ],
-          "at": 47
+          "at": 66
         }
       ],
       "video": "dashboard.mp4",
       "poster": "dashboard.jpg",
-      "duration": 56
+      "duration": 76
     },
     {
       "id": "incidents",
@@ -228,7 +250,7 @@
               "wait": 1800
             }
           ],
-          "at": 15
+          "at": 15.2
         },
         {
           "text": "AI triage suggests a category and priority with its confidence and reasons. It can raise priority, never lower it, and never dispatches anyone.",
@@ -240,7 +262,7 @@
               "wait": 2600
             }
           ],
-          "at": 20.5
+          "at": 20.8
         },
         {
           "text": "Priority is a human decision. Accept the AI suggestion or pick another level.",
@@ -252,7 +274,7 @@
               "wait": 1800
             }
           ],
-          "at": 31.7
+          "at": 32
         },
         {
           "text": "Assign a staff member. The list shows who is available, busy or off duty.",
@@ -274,7 +296,7 @@
               "wait": 1600
             }
           ],
-          "at": 37.9
+          "at": 38.3
         },
         {
           "text": "Tell the reporter what is happening. Quick replies are sent straight to their phone.",
@@ -295,7 +317,7 @@
               "wait": 1200
             }
           ],
-          "at": 47.5
+          "at": 47.8
         },
         {
           "text": "The timeline records every change, AI step and message, so the next shift sees the whole story.",
@@ -307,12 +329,12 @@
               "wait": 2200
             }
           ],
-          "at": 57.2
+          "at": 57.6
         }
       ],
       "video": "incidents.mp4",
       "poster": "incidents.jpg",
-      "duration": 66
+      "duration": 67
     },
     {
       "id": "help",
@@ -343,7 +365,7 @@
               "wait": 1800
             }
           ],
-          "at": 14.7
+          "at": 14.9
         },
         {
           "text": "Select a request to dispatch it.",
@@ -355,7 +377,7 @@
               "wait": 1400
             }
           ],
-          "at": 24
+          "at": 24.2
         },
         {
           "text": "Choose the team, and optionally one person, then tap Dispatch.",
@@ -374,7 +396,7 @@
               "wait": 1200
             }
           ],
-          "at": 29.1
+          "at": 29.4
         },
         {
           "text": "Send the participant a short message so they know help is coming, then resolve the request with a note.",
@@ -393,7 +415,7 @@
               "wait": 1400
             }
           ],
-          "at": 36
+          "at": 36.4
         },
         {
           "text": "SAFEWAVE helps you coordinate; it does not replace 112. Life-threatening cases always go to emergency services.",
@@ -402,7 +424,7 @@
               "wait": 2400
             }
           ],
-          "at": 47.7
+          "at": 48.2
         }
       ],
       "video": "help.mp4",
@@ -426,7 +448,7 @@
               "wait": 1800
             }
           ],
-          "at": 4.8
+          "at": 4.9
         },
         {
           "text": "Choose a zone, or leave it festival-wide.",
@@ -439,7 +461,7 @@
               "wait": 900
             }
           ],
-          "at": 13.4
+          "at": 13.1
         },
         {
           "text": "Write a short title and a message that tells people what to do.",
@@ -456,7 +478,7 @@
               "wait": 800
             }
           ],
-          "at": 17.7
+          "at": 17.4
         },
         {
           "text": "Pick the level: Info, Warning or Critical. Critical alerts are reserved for safety.",
@@ -468,7 +490,7 @@
               "wait": 1200
             }
           ],
-          "at": 26.9
+          "at": 26.5
         },
         {
           "text": "Draft with AI can write the text for you. You always read it and publish it yourself.",
@@ -480,7 +502,7 @@
               "wait": 1600
             }
           ],
-          "at": 33.5
+          "at": 32.9
         },
         {
           "text": "Set how long it stays up, then publish. History shows every alert, and End now takes one down early.",
@@ -498,12 +520,12 @@
               "wait": 1800
             }
           ],
-          "at": 40.2
+          "at": 39.8
         }
       ],
       "video": "alerts.mp4",
       "poster": "alerts.jpg",
-      "duration": 51
+      "duration": 50
     },
     {
       "id": "team",
@@ -528,7 +550,7 @@
               "wait": 1200
             }
           ],
-          "at": 4.8
+          "at": 4.9
         },
         {
           "text": "Can't take it hands the task back so someone else can be assigned.",
@@ -540,7 +562,7 @@
               "wait": 1400
             }
           ],
-          "at": 17.7
+          "at": 17.1
         },
         {
           "text": "Each team card lists its people and their status: available, busy or off duty.",
@@ -552,7 +574,7 @@
               "wait": 2000
             }
           ],
-          "at": 23.2
+          "at": 22.5
         },
         {
           "text": "Managers can add or remove members. Team membership decides what each person sees in Control.",
@@ -564,12 +586,12 @@
               "wait": 1800
             }
           ],
-          "at": 29.7
+          "at": 29
         }
       ],
       "video": "team.mp4",
       "poster": "team.jpg",
-      "duration": 38
+      "duration": 37
     },
     {
       "id": "safety",
@@ -613,7 +635,7 @@
               "wait": 900
             }
           ],
-          "at": 14.4
+          "at": 15.1
         },
         {
           "text": "Closed now lists everything that is shut, with Reopen when it is safe again.",
@@ -625,7 +647,7 @@
               "wait": 1800
             }
           ],
-          "at": 26
+          "at": 27.1
         },
         {
           "text": "Evacuation sends everyone a full-screen instruction with the route to the nearest exit. Only start it when a real decision has been made.",
@@ -640,12 +662,12 @@
               "wait": 2200
             }
           ],
-          "at": 32.2
+          "at": 33.3
         }
       ],
       "video": "safety.mp4",
       "poster": "safety.jpg",
-      "duration": 45
+      "duration": 46
     },
     {
       "id": "lost-found",
@@ -676,7 +698,7 @@
               "wait": 1600
             }
           ],
-          "at": 13.4
+          "at": 13.2
         },
         {
           "text": "Check the details, then confirm the match. The owner is told where to collect it.",
@@ -688,7 +710,7 @@
               "wait": 1800
             }
           ],
-          "at": 20
+          "at": 19.8
         },
         {
           "text": "Open an item to see its photo and description. Close it when it is no longer needed.",
@@ -736,7 +758,7 @@
               "wait": 1600
             }
           ],
-          "at": 11.9
+          "at": 11.7
         },
         {
           "text": "Delay with a note explains why, and Cancel set removes it with a message.",
@@ -754,7 +776,7 @@
               "wait": 1200
             }
           ],
-          "at": 18.4
+          "at": 18.2
         },
         {
           "text": "The festival banner shows one message at the top of the app, for example a late opening.",
@@ -766,7 +788,7 @@
               "wait": 2000
             }
           ],
-          "at": 26
+          "at": 25.8
         }
       ],
       "video": "lineup.mp4",
@@ -796,7 +818,19 @@
               "wait": 1400
             }
           ],
-          "at": 4.9
+          "at": 5
+        },
+        {
+          "text": "When reports and help requests came in shows the timeline. What it was about ranks the reasons, most common first.",
+          "actions": [
+            {
+              "scrollTo": "text=What it was about"
+            },
+            {
+              "wait": 2200
+            }
+          ],
+          "at": 16
         },
         {
           "text": "When each zone was crowded: one row per zone, one square per time slot. The colours match the live map.",
@@ -808,7 +842,7 @@
               "wait": 2200
             }
           ],
-          "at": 15.7
+          "at": 25
         },
         {
           "text": "The three boxes give the answer straight away: the most crowded zone, how long zones were very busy, and the rush hour.",
@@ -826,7 +860,7 @@
               "wait": 1200
             }
           ],
-          "at": 24
+          "at": 33.3
         },
         {
           "text": "Hover a square to see the exact level at that time.",
@@ -838,7 +872,7 @@
               "wait": 1800
             }
           ],
-          "at": 34.6
+          "at": 43.9
         },
         {
           "text": "The AI assistant answers questions about live data. Tap a suggestion or type your own.",
@@ -856,12 +890,12 @@
               "wait": 4500
             }
           ],
-          "at": 39.9
+          "at": 49.2
         }
       ],
       "video": "analytics.mp4",
       "poster": "analytics.jpg",
-      "duration": 54
+      "duration": 63
     },
     {
       "id": "review",
@@ -880,7 +914,7 @@
               "wait": 2600
             }
           ],
-          "at": 5
+          "at": 4.9
         },
         {
           "text": "What went well, problems and risks, and what to change next year, each based on real numbers from the event.",
@@ -898,7 +932,7 @@
               "wait": 1800
             }
           ],
-          "at": 13.7
+          "at": 13.3
         },
         {
           "text": "Zones, busiest hours and teams show the evidence behind each point.",
@@ -910,7 +944,7 @@
               "wait": 1800
             }
           ],
-          "at": 24.4
+          "at": 24.1
         },
         {
           "text": "Print or save it as a PDF to share with partners. Regenerate after new data comes in.",
@@ -931,7 +965,7 @@
               "wait": 1400
             }
           ],
-          "at": 30.1
+          "at": 29.8
         }
       ],
       "video": "review.mp4",
@@ -976,7 +1010,7 @@
               "key": "Escape"
             }
           ],
-          "at": 16.5
+          "at": 16.7
         },
         {
           "text": "Incidents shows only medical reports and anything assigned to him. Others return not found.",
@@ -988,7 +1022,7 @@
               "wait": 2000
             }
           ],
-          "at": 22.2
+          "at": 22.3
         },
         {
           "text": "Administrators manage accounts: create staff, change roles and disable access.",
@@ -1001,7 +1035,7 @@
               "wait": 2200
             }
           ],
-          "at": 30
+          "at": 30.2
         },
         {
           "text": "The audit log records who did what and when. It cannot be edited.",
@@ -1013,12 +1047,12 @@
               "wait": 2400
             }
           ],
-          "at": 35.9
+          "at": 36.1
         }
       ],
       "video": "roles.mp4",
       "poster": "roles.jpg",
-      "duration": 43
+      "duration": 44
     }
   ]
 }

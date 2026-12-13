@@ -131,6 +131,7 @@ async function record(browser, ch) {
     if (a.selectNth) { const l = await point(a.selectNth); const v = await l.evaluate((s, i) => s.options[Math.min(i, s.options.length - 1)]?.value, a.index); return l.selectOption(v ?? ''); }
     if (a.type) { const l = await point(a.type); await tap(); await l.click(); return l.pressSequentially(a.text, { delay: DRY ? 0 : 38 }); }
     if (a.key) return page.keyboard.press(a.key);
+    if (a.hoverAt) { const l = page.locator(a.hoverAt).first(); const b = await l.boundingBox(); const x = b.x + b.width * (a.fx ?? 0.5), y = b.y + b.height * 0.5; await setState({ dot: [Math.round(x), Math.round(y)] }); return page.mouse.move(x, y, { steps: 12 }); }
     throw new Error('Unknown action ' + JSON.stringify(a));
   };
 
