@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "chapters": [
+    {
+      "id": "getting-started",
+      "title": "Sign in and find your way",
+      "summary": "Who can use Control, how to sign in, and how the menu is organised.",
+      "audience": "all",
+      "as": "login",
+      "steps": [
+        { "text": "SAFEWAVE Control is the control room for staff and organizers. Participants use the mobile app instead.", "actions": [{ "go": "/login" }, { "wait": 1500 }] },
+        { "text": "Sign in with your work email and password. Every action you take is written to the audit log.", "actions": [{ "point": "input[type=email]" }, { "wait": 900 }, { "point": "input[type=password]" }] },
+        { "text": "For the demo, tap a ready-made account. Elena is the operations manager and can see everything.", "actions": [{ "click": "text=Elena" }, { "waitUrl": "**/overview" }, { "wait": 1800 }] },
+        { "text": "The menu on the left groups the work: live response at the top, then Response, Festival and Intelligence.", "actions": [{ "point": "nav >> text=Dashboard" }, { "wait": 600 }, { "point": "nav >> text=Team" }, { "wait": 600 }, { "point": "nav >> text=Analytics" }] },
+        { "text": "Red numbers are open work: incidents and help requests that still need a person.", "actions": [{ "point": "nav >> text=Incidents" }, { "wait": 600 }, { "point": "nav >> text=Help requests" }] },
+        { "text": "Top bar: search, the festival clock and live connection, notifications, and your account menu.", "actions": [{ "point": ".topbar input, header input" }, { "wait": 700 }, { "point": "button[aria-label=Notifications]" }, { "wait": 700 }, { "point": "text=Elena Ionescu" }] }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "title": "Read the live dashboard",
+      "summary": "Understand the festival at a glance: people on site, crowd pressure, the live map and incoming signals.",
+      "audience": "all",
+      "as": "manager",
+      "steps": [
+        { "text": "The dashboard opens on what matters now: active incidents, open help requests and available staff.", "actions": [{ "go": "/overview" }, { "wait": 1500 }, { "point": ".strip .stat" }, { "wait": 600 }, { "point": ".strip .stat >> nth=2" }] },
+        { "text": "The live map colours each zone by crowd level: green is free, yellow busy, orange crowded, red very busy.", "actions": [{ "scrollTo": "text=Live map" }, { "wait": 2200 }] },
+        { "text": "Incoming signals is the live feed: new reports, help requests and AI attention cards arrive here without reloading.", "actions": [{ "scrollTo": "text=Incoming signals" }, { "wait": 2000 }] },
+        { "text": "An AI card is only a suggestion. It explains why it appeared, and a person always decides what to do.", "actions": [{ "point": "text=Main Stage projected" }, { "wait": 1600 }] },
+        { "text": "The incident log at the bottom lists everything in order, with filters and paging.", "actions": [{ "scrollTo": "text=Incident log" }, { "wait": 1800 }, { "scrollY": 0 }] }
+      ]
+    },
+    {
+      "id": "incidents",
+      "title": "Handle an incident with AI triage",
+      "summary": "Open a report, check the AI triage, set the priority, assign staff and keep the reporter informed.",
+      "audience": "all",
+      "as": "manager",
+      "steps": [
+        { "text": "Incidents lists every report from participants and staff. Start with Active, the work still open.", "actions": [{ "go": "/incidents" }, { "wait": 1600 }, { "point": "text=Active" }] },
+        { "text": "Open a report to see its details on the right.", "actions": [{ "click": "tr.clickable" }, { "wait": 1800 }] },
+        { "text": "AI triage suggests a category and priority with its confidence and reasons. It can raise priority, never lower it, and never dispatches anyone.", "actions": [{ "scrollTo": "text=AI triage" }, { "wait": 2600 }] },
+        { "text": "Priority is a human decision. Accept the AI suggestion or pick another level.", "actions": [{ "scrollTo": "text=Priority" }, { "wait": 1800 }] },
+        { "text": "Assign a staff member. The list shows who is available, busy or off duty.", "actions": [{ "scrollTo": "text=Assign staff" }, { "selectNth": "select[aria-label='Staff member']", "index": 1 }, { "wait": 900 }, { "click": "button:has-text('Assign')" }, { "wait": 1600 }] },
+        { "text": "Tell the reporter what is happening. Quick replies are sent straight to their phone.", "actions": [{ "scrollTo": "text=Update the reporter" }, { "click": "button.chip:has-text('On the way')" }, { "wait": 900 }, { "point": "button:has-text('Send')" }, { "wait": 1200 }] },
+        { "text": "The timeline records every change, AI step and message, so the next shift sees the whole story.", "actions": [{ "scrollTo": "text=Timeline" }, { "wait": 2200 }] }
+      ]
+    },
+    {
+      "id": "help",
+      "title": "Dispatch help to a participant",
+      "summary": "Answer help requests: pick a team or person, message the participant and close the request.",
+      "audience": "all",
+      "as": "manager",
+      "steps": [
+        { "text": "Help requests come from participants who tapped Help in the app. The most urgent are marked in red.", "actions": [{ "go": "/help" }, { "wait": 2000 }] },
+        { "text": "The map shows where the person is, only while the request is open. Precise locations are deleted 24 h after it is resolved.", "actions": [{ "point": ".mapbox" }, { "wait": 1800 }] },
+        { "text": "Select a request to dispatch it.", "actions": [{ "click": "article.req" }, { "wait": 1400 }] },
+        { "text": "Choose the team, and optionally one person, then tap Dispatch.", "actions": [{ "selectNth": "select[aria-label=Team]", "index": 1 }, { "wait": 900 }, { "point": "button:has-text('Dispatch')" }, { "wait": 1200 }] },
+        { "text": "Send the participant a short message so they know help is coming, then resolve the request with a note.", "actions": [{ "type": "input[aria-label='Message to participant']", "text": "Stay by the water point, a medic is coming." }, { "wait": 900 }, { "point": "button:has-text('Resolve')" }, { "wait": 1400 }] },
+        { "text": "SAFEWAVE helps you coordinate; it does not replace 112. Life-threatening cases always go to emergency services.", "actions": [{ "wait": 2400 }] }
+      ]
+    },
+    {
+      "id": "alerts",
+      "title": "Send an alert to participants",
+      "summary": "Write a clear alert, choose who sees it and for how long, and publish it to every phone.",
+      "audience": "all",
+      "as": "manager",
+      "steps": [
+        { "text": "Alerts reach every participant's phone as a notification and a banner in the app.", "actions": [{ "go": "/alerts" }, { "wait": 1800 }] },
+        { "text": "Choose a zone, or leave it festival-wide.", "actions": [{ "selectNth": "select[name=zone]", "index": 1 }, { "wait": 900 }] },
+        { "text": "Write a short title and a message that tells people what to do.", "actions": [{ "type": "input[name=title]", "text": "Main Stage is very crowded" }, { "type": "textarea[name=message]", "text": "Use the Beach entrance and keep the walkway free." }, { "wait": 800 }] },
+        { "text": "Pick the level: Info, Warning or Critical. Critical alerts are reserved for safety.", "actions": [{ "click": "button:has-text('Warning')" }, { "wait": 1200 }] },
+        { "text": "Draft with AI can write the text for you. You always read it and publish it yourself.", "actions": [{ "point": "button:has-text('Draft with AI')" }, { "wait": 1600 }] },
+        { "text": "Set how long it stays up, then publish. History shows every alert, and End now takes one down early.", "actions": [{ "point": "button:has-text('Publish to participants')" }, { "wait": 900 }, { "scrollTo": "text=History" }, { "wait": 1800 }] }
+      ]
+    },
+    {
+      "id": "team",
+      "title": "Manage your team and assignments",
+      "summary": "See who is on duty, take your own assignments and organise people into teams.",
+      "audience": "all",
+      "as": "manager",
+      "steps": [
+        { "text": "My assignments shows the work given to you. Tap On my way so the control room knows you have it.", "actions": [{ "go": "/team" }, { "wait": 1800 }, { "point": "text=My assignments" }, { "wait": 1200 }] },
+        { "text": "Can't take it hands the task back so someone else can be assigned.", "actions": [{ "point": "button:has-text(\"Can't take it\")" }, { "wait": 1400 }] },
+        { "text": "Each team card lists its people and their status: available, busy or off duty.", "actions": [{ "scrollTo": "text=Medical" }, { "wait": 2000 }] },
+        { "text": "Managers can add or remove members. Team membership decides what each person sees in Control.", "actions": [{ "point": "button:has-text('Add member')" }, { "wait": 1800 }] }
+      ]
+    },
+    {
+      "id": "safety",
+      "title": "Close an area or start an evacuation",
+      "summary": "Close a zone or a walkway so navigation avoids it, and run an evacuation when needed.",
+      "audience": "all",
+      "as": "manager",
+      "steps": [
+        { "text": "Safety lets you close places. Closed areas disappear from participants' routes straight away.", "actions": [{ "go": "/safety" }, { "wait": 2000 }] },
+        { "text": "Close a whole zone or just one walkway stretch, and give a reason people will understand.", "actions": [{ "point": "button:has-text('Whole zone')" }, { "wait": 900 }, { "point": "button:has-text('Walkway stretch')" }, { "wait": 900 }, { "type": "input[placeholder^='e.g. Flooding']", "text": "Flooding after the storm" }, { "wait": 900 }] },
+        { "text": "Closed now lists everything that is shut, with Reopen when it is safe again.", "actions": [{ "scrollTo": "text=Closed now" }, { "wait": 1800 }] },
+        { "text": "Evacuation sends everyone a full-screen instruction with the route to the nearest exit. Only start it when a real decision has been made.", "actions": [{ "scrollTo": "text=Evacuation" }, { "point": "button:has-text('Start evacuation')" }, { "wait": 2200 }] }
+      ]
+    },
+    {
+      "id": "lost-found",
+      "title": "Match lost and found items",
+      "summary": "Compare items people lost with items handed in, confirm a match and mark it returned.",
+      "audience": "Info and Security teams, managers",
+      "as": "manager",
+      "steps": [
+        { "text": "Lost & found keeps what participants reported lost next to what was handed in.", "actions": [{ "go": "/lost-found" }, { "wait": 2000 }] },
+        { "text": "Suggested matches pair a lost item with a found one by description, place and time.", "actions": [{ "point": "text=Suggested matches" }, { "wait": 1600 }] },
+        { "text": "Check the details, then confirm the match. The owner is told where to collect it.", "actions": [{ "point": "button:has-text('Confirm match')" }, { "wait": 1800 }] },
+        { "text": "Open an item to see its photo and description. Close it when it is no longer needed.", "actions": [{ "scrollTo": "text=Reported lost" }, { "wait": 1800 }] }
+      ]
+    },
+    {
+      "id": "lineup",
+      "title": "Keep the line-up up to date",
+      "summary": "Delay or cancel a set, edit the schedule and post a festival banner.",
+      "audience": "all",
+      "as": "manager",
+      "steps": [
+        { "text": "Line-up is the schedule participants see in the app.", "actions": [{ "go": "/lineup" }, { "wait": 2000 }] },
+        { "text": "Running late? Tap +5, +15 or +30. Everyone who saved the set gets a notification.", "actions": [{ "point": "button:has-text('+15')" }, { "wait": 1600 }] },
+        { "text": "Delay with a note explains why, and Cancel set removes it with a message.", "actions": [{ "point": "button[aria-label='Delay with a note']" }, { "wait": 900 }, { "point": "button[aria-label='Cancel set']" }, { "wait": 1200 }] },
+        { "text": "The festival banner shows one message at the top of the app, for example a late opening.", "actions": [{ "scrollTo": "text=Festival banner" }, { "wait": 2000 }] }
+      ]
+    },
+    {
+      "id": "analytics",
+      "title": "Analytics and the AI assistant",
+      "summary": "Read the crowd heatmap, compare time ranges and ask the AI assistant questions in plain language.",
+      "audience": "Managers and command team",
+      "as": "manager",
+      "steps": [
+        { "text": "Analytics sums up the festival. Choose 6 h, 24 h, 48 h or the whole event.", "actions": [{ "go": "/analytics" }, { "wait": 2000 }, { "click": "button[role=tab]:has-text('24 h')" }, { "wait": 1400 }] },
+        { "text": "When each zone was crowded: one row per zone, one square per time slot. The colours match the live map.", "actions": [{ "scrollTo": "text=When each zone was crowded" }, { "wait": 2200 }] },
+        { "text": "The three boxes give the answer straight away: the most crowded zone, how long zones were very busy, and the rush hour.", "actions": [{ "point": "sw-crowd-heatmap .tk" }, { "wait": 1000 }, { "point": "sw-crowd-heatmap .tk >> nth=2" }, { "wait": 1200 }] },
+        { "text": "Hover a square to see the exact level at that time.", "actions": [{ "point": "sw-crowd-heatmap .hrow:not(.head) >> .cells > * >> nth=-2" }, { "wait": 1800 }] },
+        { "text": "The AI assistant answers questions about live data. Tap a suggestion or type your own.", "actions": [{ "go": "/assistant" }, { "wait": 1600 }, { "click": "text=Which zone needs attention right now?" }, { "wait": 4500 }] }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Write the festival review",
+      "summary": "At the end of the festival, generate a review of what worked, what went wrong and what to change next year.",
+      "audience": "Managers and command team",
+      "as": "manager",
+      "steps": [
+        { "text": "Festival review turns the whole event into a report for next year.", "actions": [{ "go": "/review" }, { "wait": 2600 }] },
+        { "text": "What went well, problems and risks, and what to change next year, each based on real numbers from the event.", "actions": [{ "scrollTo": "text=What went well" }, { "wait": 1600 }, { "scrollTo": "text=What to change next year" }, { "wait": 1800 }] },
+        { "text": "Zones, busiest hours and teams show the evidence behind each point.", "actions": [{ "scrollTo": "text=Busiest hours" }, { "wait": 1800 }] },
+        { "text": "Print or save it as a PDF to share with partners. Regenerate after new data comes in.", "actions": [{ "scrollY": 0 }, { "point": "button:has-text('Print / PDF')" }, { "wait": 900 }, { "point": "button:has-text('Regenerate')" }, { "wait": 1400 }] }
+      ]
+    },
+    {
+      "id": "roles",
+      "title": "Roles and who sees what",
+      "summary": "Each person sees only the work of their team. Admins manage accounts and read the audit log.",
+      "audience": "all",
+      "as": "staff",
+      "steps": [
+        { "text": "Mihai is in the Medical team. His Control shows only medical work: no Lost & found, Analytics or Festival review.", "actions": [{ "go": "/overview" }, { "wait": 2000 }, { "point": "nav" }, { "wait": 1400 }] },
+        { "text": "The badge in the account menu tells you which view you are in.", "actions": [{ "click": "text=Mihai" }, { "wait": 1600 }, { "key": "Escape" }] },
+        { "text": "Incidents shows only medical reports and anything assigned to him. Others return not found.", "actions": [{ "go": "/incidents" }, { "wait": 2000 }] },
+        { "text": "Administrators manage accounts: create staff, change roles and disable access.", "as": "admin", "actions": [{ "go": "/accounts" }, { "wait": 2200 }] },
+        { "text": "The audit log records who did what and when. It cannot be edited.", "actions": [{ "go": "/audit" }, { "wait": 2400 }] }
+      ]
+    }
+  ]
+}
