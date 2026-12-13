@@ -17,10 +17,22 @@ is the server running on your Mac.
 ```bash
 git clone https://github.com/Yaniselu/safewave.git
 cd safewave
-git checkout claude/nibiru-bp-layout
 ```
 
-## 2. Start the server
+## Fastest: use the live server (no Docker)
+
+The deployed server already serves the app, so you only need Xcode and Node.js:
+
+```bash
+cd safewave/frontend
+npm ci
+SAFEWAVE_SERVER_URL=https://safewave-api.onrender.com npm run ios
+```
+
+Then pick an iPhone simulator in Xcode and press Run (⌘R). The first open can take up to a minute
+if the server was asleep. Works on a real iPhone too (HTTPS).
+
+## 2. Or start the server on your Mac
 
 ```bash
 cp .env.example .env
